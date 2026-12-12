@@ -1,4 +1,4 @@
-# X4: Foundations mods by tyran_nick
+# X4: Foundations mods
 
 A collection of mods for **X4: Foundations** (built for game version 9.00). Each mod lives in its own folder under [`mods/`](mods/) and is installed independently.
 
