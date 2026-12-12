@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<content id="paint_trader" name="Paint Trader" description="Adds a paint trader next to the ship trader at shipyards, wharfs and equipment docks. Sells every paint job, sorted by faction, source and quality. Optional price scale in Extension Options (needs SirNukes Mod Support APIs)." author="tyran_nick" version="170" date="2026-11-21" save="0" enabled="1">
+  <dependency version="700"/>
+  <dependency id="ws_2042901274" optional="true" name="SirNukes Mod Support APIs"/>
+</content>

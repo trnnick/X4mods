@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Addons load in alphabetical order: the name must sort after "ego_detailmonitorhelper", which defines Helper -->
+<addon name="tyran_astrid_order" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../ui/core/addon.xsd">
+  <environment type="menus">
+    <file name="ui/astrid_order_tab.lua" />
+    <dependency name="kuertee_ui_extensions" />
+  </environment>
+</addon>

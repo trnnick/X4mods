@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<content id="map_hub" name="Map Hub" author="tyran_nick" version="100" date="2026-12-11" save="0" enabled="1">
+  <text language="" description="Gathers the map tabs of tyran_nick's mods under one left-bar icon, with a row of sub-tabs. Without it, each mod keeps its own icon. Requires kuertee's UI Extensions and HUD."/>
+  <dependency id="kuerteeUIExtensionsAndHUD" optional="false" name="kuertee UI Extensions and HUD"/>
+</content>

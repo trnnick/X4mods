@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<content id="astrid_order" name="Astrid Order" author="tyran_nick" version="100" date="2026-12-12" save="0" enabled="1">
+  <text language="" description="Adds an Astrid Order tab to the map's left bar: order an Astrid-class ship for 500,000,000 Cr. It is built at the wharf closest to the station you choose and flown there by a courier, who hands it over to you, without crew, when it arrives. Uses the Map Hub tab when Map Hub is installed. Requires Tides of Avarice and kuertee's UI Extensions and HUD."/>
+  <dependency id="ego_dlc_pirate" optional="false" name="Tides of Avarice"/>
+  <dependency id="kuerteeUIExtensionsAndHUD" optional="false" name="kuertee UI Extensions and HUD"/>
+  <dependency id="map_hub" optional="true" name="Map Hub"/>
+</content>

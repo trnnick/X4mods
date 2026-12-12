@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Fleet Kill Credit: patches to vanilla md/notifications.xml (checked against X4 9.00)
+  By tyran_nick, based on the mod Better Kill Credit by Mysterial.
+-->
+<diff xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+
+  <!-- 1. When a reward is queued, mark it as remote (slot 10) if the kill happened away from the player -->
+  <add sel="//cue[@name='AccumulateRewards']/actions//signal_cue[@cue='ReputationTriggerStart']" pos="before">
+    <do_if value="@md.FleetKillCredit.Settings.$SilentRemote">
+      <resize_list list="$curdata" count="[$curdata.count, 10].max"/>
+      <set_value name="$curdata.{10}" exact="md.FleetKillCredit.Settings.$AlwaysSilent or player.sector != @$object.sector or @player.entity.distanceto.{$object} gt md.FleetKillCredit.Settings.$RemoteDistance * 1km"/>
+    </do_if>
+    <do_elseif value="$curdata.count ge 10">
+      <set_value name="$curdata.{10}" exact="false"/>
+    </do_elseif>
+  </add>
+
+  <!-- 2. Remote rewards: pay directly instead of starting the comm conversation -->
+  <add sel="//cue[@name='ReputationTrigger']/actions//do_if[@value='$curdata.{1}.exists']" pos="after">
+    <do_elseif value="$curdata.{1}.exists and @$curdata.{10}">
+      <set_value name="$fkc_bounty" exact="if @$curdata.{5} then $curdata.{5} else 0Cr"/>
+      <set_value name="$fkc_faction" exact="$curdata.{1}.owner"/>
+      <signal_cue_instantly cue="IllegalActivityReward" param="$curdata"/>
+      <do_if value="@md.FleetKillCredit.Settings.$RemoteNotify">
+        <do_if value="$fkc_bounty gt 0Cr">
+          <show_notification text="[{170064, 100}, {170064, 101}.[$fkc_faction.knownname, $fkc_bounty.formatted.default]]"/>
+        </do_if>
+        <do_elseif value="@$curdata.{4}">
+          <show_notification text="[{170064, 100}, {170064, 102}.[$fkc_faction.knownname]]"/>
+        </do_elseif>
+      </do_if>
+      <do_if value="@md.FleetKillCredit.Settings.$LogRepOnly and $fkc_bounty le 0Cr and @$curdata.{4}" comment="vanilla only logs rewards that include money">
+        <write_to_logbook category="general" title="{1016, 100}" text="{170064, 102}.[$fkc_faction.knownname]" faction="$fkc_faction" object="$curdata.{1}.container" interaction="showonmap"/>
+      </do_if>
+      <remove_value name="$fkc_bounty"/>
+      <remove_value name="$fkc_faction"/>
+      <signal_cue_instantly cue="Cleanup_ReputationTrigger" param="this"/>
+    </do_elseif>
+  </add>
+  <replace sel="//cue[@name='ReputationTrigger']/actions//do_if[@value='$curdata.{1}.exists']/@value">$curdata.{1}.exists and not @$curdata.{10}</replace>
+
+  <!-- 3. Treat kills by player-owned ships like player kills when the victim is fully destroyed -->
+  <replace sel="//cue[@name='AttackResponse']/actions/do_if[contains(@value, 'event_player_killed_object') and contains(@value, 'and not event.param.{4}')]/@value">(event.param.{2} == 'event_player_killed_object' or event.param.{2} == 'event_player_owned_killed_object') and not event.param.{4}</replace>
+  <replace sel="//cue[@name='AttackResponse']/actions/do_else/do_if[contains(@value, 'event_player_killed_object') and contains(@value, 'and not event.param.{4}')]/@value">(event.param.{2} == 'event_player_killed_object' or event.param.{2} == 'event_player_owned_killed_object') and not event.param.{4}</replace>
+
+  <!-- 4. Vanilla searches for a thankful station in the player's sector but measures distance from the killer.
+          Search the killer's sector instead, so remote kills can be rewarded by nearby stations. -->
+  <replace sel="//cue[@name='AttackResponse']/actions/do_else/do_if/find_station/@space">$refobject.sector</replace>
+
+</diff>

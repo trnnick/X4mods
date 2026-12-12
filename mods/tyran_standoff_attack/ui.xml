@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<addon name="tyran_standoff_attack" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../core/coreaddon.xsd">
+  <environment type="menus">
+    <!-- Reports the interact menu's queue mode (clear / priority) for the right-click order -->
+    <file name="ui/standoff_queue.lua" />
+  </environment>
+</addon>

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<macros>
+  <!-- Vanilla teladi destroyer main battery model and slot, with Xenon hybrid bullet. -->
+  <macro name="weapon_tel_l_destroyer_khb_mk1_macro" class="weapon">
+    <component ref="weapon_tel_l_destroyer_01_mk1" />
+    <properties>
+      <identification name="{72400,51}" makerrace="teladi" description="{72400,52}" mk="1" />
+      <bullet class="bullet_khb_tel_l_xen_mk1_macro" />
+      <heat overheat="10000" cooldelay="3" overheatcooldelay="2" coolrate="800" reenable="8000" />
+      <rotationspeed max="30" />
+      <rotationacceleration max="50" />
+      <hull max="12000" />
+      <sounds>
+        <firing ref="wpn_impulse_l" />
+      </sounds>
+    </properties>
+  </macro>
+</macros>

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<content id="raider_invasions"
+         name="Raider Invasions"
+         author="tyran_nick"
+         version="100"
+         date="2026-11-29"
+         save="false"
+         enabled="1">
+
+  <text language=""
+        description="Raider Invasions&#13;&#10;
+by tyran_nick&#13;&#10;
+&#13;&#10;
+Adds a tab to the left sidebar of the map. Pick a raider faction (Xenon, Kha'ak, Scale Plate Pact, Yaki), a target sector, a fleet size preset (Small to Huge, or Custom) and the number of ships per class, then launch an invasion. The force spawns near the sector centre, patrols the sector and attacks everything hostile.&#13;&#10;
+&#13;&#10;
+Fleets&#13;&#10;
+- Xenon: I, K, H, PE, B and N/M/F ships, plus optional defence platforms and miners.&#13;&#10;
+- Kha'ak: Ravagers, Guards, Protectors and Foragers, plus optional hives with weapon platforms.&#13;&#10;
+- Scale Plate Pact: carriers (with S and M ships docked in their hangars), plunderers, frigates and fighters. They are sent to attack the stations and ships in the sector.&#13;&#10;
+- Yaki: Kuraokami and Moreya (needs the Cradle of Humanity DLC).&#13;&#10;
+&#13;&#10;
+Missions&#13;&#10;
+Most invasions post a mission: destroy every raider ship and station to clear the sector. Xenon miners and later reinforcements do not count. When 10 or fewer targets remain they are highlighted. The mission has no time limit. It fails only if another faction takes over the sector. A sector that becomes ownerless, or had no owner, cannot fail it. Xenon invasions of Xenon sectors, Yaki invasions of Xenon sectors and Yaki invasions of Savage Spur I while their HQ stands are reinforcements only, with no mission. Untick Enable rewards in the Mission section for a mission without rewards.&#13;&#10;
+&#13;&#10;
+Difficulty and rewards&#13;&#10;
+Each invasion is rated from 1 to 5 by the size of its fleet. Rewards go straight to your inventory, with no credits or reputation change. Every mission gives paint mods: a faction livery of the sector owner (1 copy at difficulty 1-2, 2 at 3-4, 4 at 5), or one quality paint if the sector has no owner or livery. Difficulty 3-5 also gives one lottery prize: a mod part, a complete mod kit, a rare tier 3 part or a seminar.&#13;&#10;
+&#13;&#10;
+Requires kuertee UI Extensions and HUD. The Yaki option needs the Cradle of Humanity DLC."/>
+
+  <dependency id="kuerteeUIExtensionsAndHUD" optional="false" name="kuertee UI Extensions and HUD"/>
+  <dependency id="map_hub" optional="true" name="Map Hub"/>
+</content>

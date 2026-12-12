@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<index>
+  <entry name="weapon_atf_xl_battleship_khb_mk1_macro" value="extensions\tyran_khaak_hybrid_batteries\assets\props\weaponsystems\capital\macros\weapon_atf_xl_battleship_khb_mk1_macro" />
+  <entry name="weapon_bor_l_beam_khb_mk1_macro" value="extensions\tyran_khaak_hybrid_batteries\assets\props\weaponsystems\capital\macros\weapon_bor_l_beam_khb_mk1_macro" />
+  <entry name="bullet_khb_atf_xl_beam_mk1_macro" value="extensions\tyran_khaak_hybrid_batteries\assets\fx\weaponfx\macros\bullet_khb_atf_xl_beam_mk1_macro" />
+  <entry name="bullet_khb_bor_l_beam_mk1_macro" value="extensions\tyran_khaak_hybrid_batteries\assets\fx\weaponfx\macros\bullet_khb_bor_l_beam_mk1_macro" />
+  <entry name="weapon_arg_l_destroyer_khb_mk1_macro" value="extensions\tyran_khaak_hybrid_batteries\assets\props\weaponsystems\capital\macros\weapon_arg_l_destroyer_khb_mk1_macro" />
+  <entry name="bullet_khb_arg_l_xen_mk1_macro" value="extensions\tyran_khaak_hybrid_batteries\assets\fx\weaponfx\macros\bullet_khb_arg_l_xen_mk1_macro" />
+  <entry name="weapon_par_l_destroyer_khb_mk1_macro" value="extensions\tyran_khaak_hybrid_batteries\assets\props\weaponsystems\capital\macros\weapon_par_l_destroyer_khb_mk1_macro" />
+  <entry name="bullet_khb_par_l_xen_mk1_macro" value="extensions\tyran_khaak_hybrid_batteries\assets\fx\weaponfx\macros\bullet_khb_par_l_xen_mk1_macro" />
+  <entry name="weapon_spl_l_destroyer_khb_mk1_macro" value="extensions\tyran_khaak_hybrid_batteries\assets\props\weaponsystems\capital\macros\weapon_spl_l_destroyer_khb_mk1_macro" />
+  <entry name="bullet_khb_spl_l_xen_mk1_macro" value="extensions\tyran_khaak_hybrid_batteries\assets\fx\weaponfx\macros\bullet_khb_spl_l_xen_mk1_macro" />
+  <entry name="weapon_tel_l_destroyer_khb_mk1_macro" value="extensions\tyran_khaak_hybrid_batteries\assets\props\weaponsystems\capital\macros\weapon_tel_l_destroyer_khb_mk1_macro" />
+  <entry name="bullet_khb_tel_l_xen_mk1_macro" value="extensions\tyran_khaak_hybrid_batteries\assets\fx\weaponfx\macros\bullet_khb_tel_l_xen_mk1_macro" />
+</index>

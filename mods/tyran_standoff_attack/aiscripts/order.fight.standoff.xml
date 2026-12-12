@@ -1,0 +1,316 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  order.fight.standoff  (order "AttackStandoff"; also run in hold-clear mode by
+  order.fight.standoff.holdclear)
+  ====================
+  Attack a station while holding a standoff distance from every module, based on this ship's
+  weapon range. Given from the right-click menu, the order queue, or by a commander to its
+  subordinates (chained propagation, see init).
+  Each cycle, fight.standoff.step plans the position (lib.standoff.position), the path
+  (lib.standoff.path), moves and aims. Firing is done by the ship's defence officer
+  (vanilla fight.attack.object.capital), which this order directs via the 'attack' signal.
+  Subordinate copies follow their commander's active order (order_ready handler), as vanilla
+  internal attack orders do.
+-->
+<aiscript name="order.fight.standoff" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="aiscripts.xsd" version="42">
+  <order id="AttackStandoff" name="{90417,1}" description="{90417,2}" category="combat" infinite="false">
+    <params>
+      <param name="target" required="true" default="null" type="object" text="{90417,10}" comment="Target">
+        <input_param name="class" value="[class.station]"/>
+      </param>
+      <!-- Whole percent, like vanilla's percentage order params: the order panel's number slider
+           steps in whole numbers. 0 = follow the options-menu setting (live); right-click orders
+           and fleet copies use 0. Values below 30 count as 30. -->
+      <param name="rangefraction" default="0" type="number" text="{90417,11}" comment="Range fraction in percent of weapon range; 0 = options setting">
+        <input_param name="startvalue" value="0"/>
+        <input_param name="min" value="0"/>
+        <input_param name="max" value="100"/>
+        <input_param name="step" value="5"/>
+      </param>
+      <param name="replan" default="5s" type="internal" comment="How often to recompute the standoff point"/>
+      <param name="propagate" default="true" type="internal" comment="Pass the order on to subordinates (attack capitals; defence capitals if enabled; non-combat ships hold clear)"/>
+      <param name="leader" default="null" type="internal" comment="Set on propagated copies: stop when the leader stops"/>
+      <param name="spreadangle" default="0" type="internal" comment="Start-point rotation for fleet spacing, degrees (plain number)"/>
+      <param name="holdclear" default="false" type="internal" comment="Hold clear: stay outside the standoff zone and the station's weapon range, don't fire (StandoffHoldClear)"/>
+      <param name="slot" default="-1" type="internal" comment="Position in the fleet's spot assignment (-1: this ship assigns, as slot 0)"/>
+      <param name="slotcount" default="1" type="internal" comment="Number of attacking ships sharing the assignment"/>
+      <param name="spreadstep" default="null" type="internal" comment="Angle between successive subordinates; null = from settings"/>
+    </params>
+    <!-- Only capital ships hold a standoff position (vanilla match_any form, as in
+         order.salvage.radius). -->
+    <requires>
+      <match_any>
+        <match class="class.ship_l"/>
+        <match class="class.ship_xl"/>
+      </match_any>
+    </requires>
+    <!-- Target shown on the map, as vanilla Attack does (order.fight.attack.object) -->
+    <location condition="@$target.canbeattacked" object="$target"/>
+  </order>
+
+  <interrupts>
+    <!-- Propagated copy: end when the commander's newly active order is no longer this
+         standoff attack on this target. Same pattern as vanilla internal attack orders
+         (order.fight.attack.object, handler on event_object_order_ready of the commander):
+         the event fires when one of the commander's orders becomes ready to run. It does not
+         fire when the player merely takes or hands back control, so the fleet carries on. -->
+    <handler>
+      <conditions>
+        <event_object_order_ready object="$leader" check="false"/>
+        <check_value value="$leader != null"/>
+        <check_value value="event.object.isoperational"/>
+        <check_value value="event.param == event.object.order"/>
+        <!-- Not a real change: when the player leaves the commander's pilot seat, vanilla
+             (orders.base.xml) puts a WaitForSignal - or DockAndWait when docked - in front of
+             its order, released by ['playerownedship_proceed'] ("proceed with current order").
+             Vanilla fleets are unaffected because, while the player flies the commander, their
+             subordinates run Attack_Player orders that don't follow the commander's order. -->
+        <check_value value="not ((event.param.id == 'WaitForSignal' or event.param.id == 'DockAndWait') and @event.param.$releasesignal == ['playerownedship_proceed'])"/>
+        <check_any>
+          <check_value value="event.param.id != 'AttackStandoff' and event.param.id != 'StandoffHoldClear'"/>
+          <check_value value="event.param.$target != $target"/>
+        </check_any>
+      </conditions>
+      <actions>
+        <do_if value="$dbg ge 1"><debug_to_file name="'standoff.log'" directory="'standoff'" output="not @player.entity.$StandoffSettings.$debugfileonly" text="'[' + player.age + '] ' + '[Standoff] %1 (%2): commander %3 switched to %4, ending'.[this.ship.knownname, this.ship.idcode, @$leader.knownname, @event.param.id]"/></do_if>
+        <abort_called_scripts resume="finish"/>
+      </actions>
+    </handler>
+    <!-- Propagated copy: our commander just re-aimed its defence officer, and that signal is
+         relayed to subordinates' defence officers, overwriting our own aim module. Re-send ours. -->
+    <handler>
+      <conditions>
+        <event_object_signalled object="this" param="'standoff_reaim'"/>
+        <check_value value="$leader != null and event.param2 == $leader"/>
+      </conditions>
+      <actions>
+        <set_value name="$forcesignal" exact="true"/>
+      </actions>
+    </handler>
+  </interrupts>
+
+  <init>
+    <do_if value="$holdclear">
+      <set_command command="command.wait"/>
+    </do_if>
+    <do_else>
+      <set_command command="command.attackobject" param="$target"/>
+    </do_else>
+    <set_value name="$lastaim" exact="null"/>
+    <!-- Marks this ship as running a standoff attack. Stored on the pilot entity ("this"),
+         because only entities can hold custom variables (scriptproperties: entity blackboard);
+         ships and other components can't. Read by the MD handler that releases main-battery
+         locks when the player takes control (md/standoff_attack_menu.xml). -->
+    <set_value name="this.$StandoffActive" exact="true"/>
+    <set_value name="$forcesignal" exact="false"/>
+    <!-- Shared state for fight.standoff.step (tables are passed by reference) -->
+    <set_value name="$st" exact="table[$route = [], $arrived = false, $parked = false, $assigned = null, $assignused = false, $unfit = 0, $tried = [], $aim = null, $face = table[$bestcos = -2, $turnfail = 0, $cantface = false, $lasthit = null, $lastturn = null, $aimdir = null], $state = '', $escaping = false, $slot = [$slot, 0].max, $slotcount = [$slotcount, 1].max]"/>
+    <!-- Settings (Extension Options > Standoff Attack), saved in player.entity.$StandoffSettings.
+         Defaults here match the options menu, so the order works even without it. -->
+    <set_value name="$cfg" exact="@player.entity.$StandoffSettings"/>
+    <set_value name="$dbg" exact="if (@$cfg.$debug == true) then 1 else (if @$cfg.$debug then $cfg.$debug else 0)"/>
+    <do_if value="$dbg ge 1"><debug_to_file name="'standoff.log'" directory="'standoff'" output="not @player.entity.$StandoffSettings.$debugfileonly" text="'[' + player.age + '] ' + '[Standoff] %1 (%2) started: target %3, fraction %4, defence officer %5, leader %6'.[this.ship.knownname, this.ship.idcode, $target.knownname, $rangefraction, this.ship.defencenpc, $leader]"/></do_if>
+
+    <!-- Fleet propagation, by subordinate group. Chained: every ship that gets a copy passes it
+         on to its own subordinates by the same rules (leader = itself), so nested fleets
+         follow their direct commanders, and ending passes down the same way (each level's
+         order_ready handler reacts to the level above changing its active order).
+           attack assignment, L/XL            -> standoff attack (as vanilla Attack: these join)
+           defence assignment, L/XL           -> standoff attack, if "Defence capitals join"
+           non-combat (auxiliary, miners,     -> hold clear: wait outside the standoff zone and
+           traders, ...; any size)               the station's weapon range, no firing
+         Everything else (interception, bombardment, S/M combat ships) keeps its vanilla
+         wing behaviour. Each copy follows this commander's active order (order_ready
+         handler) and ends with it. Skips ships already running a copy for us on this target
+         (e.g. when this order restarts after the player leaves the commander's seat). -->
+    <do_if value="$spreadstep == null">
+      <set_value name="$spreadstep" exact="if @$cfg.$spreadstep then $cfg.$spreadstep else 25"/>
+    </do_if>
+    <do_if value="$propagate and (if $cfg and $cfg.$propagate? then $cfg.$propagate else true)">
+      <set_value name="$withdefence" exact="if $cfg and $cfg.$includedefence? then $cfg.$includedefence else false"/>
+      <set_value name="$withclear" exact="if $cfg and $cfg.$holdclear? then $cfg.$holdclear else true"/>
+      <!-- First pass: how many attackers share the spot assignment (this ship is slot 0) -->
+      <set_value name="$attackers" exact="0"/>
+      <do_all exact="this.ship.subordinates.count" counter="$i">
+        <set_value name="$sub" exact="this.ship.subordinates.{$i}"/>
+        <do_if value="($sub.isclass.ship_l or $sub.isclass.ship_xl) and ($sub.assignment == assignment.attack or ($sub.assignment == assignment.defence and $withdefence))">
+          <set_value name="$attackers" operation="add"/>
+        </do_if>
+      </do_all>
+      <do_if value="$slot lt 0">
+        <set_value name="$st.$slotcount" exact="1 + $attackers"/>
+      </do_if>
+      <set_value name="$aslot" exact="0"/>
+      <set_value name="$n" exact="0"/>
+      <do_all exact="this.ship.subordinates.count" counter="$i">
+        <set_value name="$sub" exact="this.ship.subordinates.{$i}"/>
+        <set_value name="$running" exact="(@$sub.order.id == 'AttackStandoff' or @$sub.order.id == 'StandoffHoldClear') and @$sub.order.$target == $target and @$sub.order.$leader == this.ship"/>
+        <set_value name="$capital" exact="$sub.isclass.ship_l or $sub.isclass.ship_xl"/>
+        <set_value name="$mode" exact="null"/>
+        <do_if value="$running">
+          <!-- already following us -->
+        </do_if>
+        <do_elseif value="$holdclear">
+          <!-- a hold-clear ship's own subordinates hold clear too -->
+          <set_value name="$mode" exact="'clear'"/>
+        </do_elseif>
+        <do_elseif value="$capital and $sub.assignment == assignment.attack">
+          <set_value name="$mode" exact="'attack'"/>
+        </do_elseif>
+        <do_elseif value="$capital and $sub.assignment == assignment.defence and $withdefence">
+          <set_value name="$mode" exact="'attack'"/>
+        </do_elseif>
+        <do_elseif value="$withclear and $sub.primarypurpose != purpose.fight">
+          <set_value name="$mode" exact="'clear'"/>
+        </do_elseif>
+
+        <do_if value="$mode">
+          <set_value name="$n" operation="add"/>
+          <!-- Alternate sides: +1, -1, +2, -2 ... steps around the station -->
+          <set_value name="$k" exact="($n + 1) / 2"/>
+          <do_if value="$n % 2 == 0">
+            <set_value name="$angle" exact="$k * $spreadstep * -1"/>
+          </do_if>
+          <do_else>
+            <set_value name="$angle" exact="$k * $spreadstep"/>
+          </do_else>
+          <!-- As vanilla escorts do for squad attacks: an immediate order on top of the
+               subordinate's default behaviour; its queue is left alone. When the copy ends,
+               the subordinate falls back to its default behaviour. -->
+          <do_if value="$mode == 'attack'">
+            <set_value name="$aslot" operation="add"/>
+            <create_order id="'AttackStandoff'" object="$sub" immediate="true">
+              <param name="target" value="$target"/>
+              <param name="rangefraction" value="$rangefraction"/>
+              <param name="propagate" value="true"/>
+              <param name="leader" value="this.ship"/>
+              <param name="spreadangle" value="$angle"/>
+              <param name="slot" value="$aslot"/>
+              <param name="slotcount" value="1 + $attackers"/>
+            </create_order>
+          </do_if>
+          <do_else>
+            <create_order id="'StandoffHoldClear'" object="$sub" immediate="true">
+              <param name="target" value="$target"/>
+              <param name="rangefraction" value="$rangefraction"/>
+              <param name="leader" value="this.ship"/>
+              <param name="spreadangle" value="$angle"/>
+            </create_order>
+          </do_else>
+        </do_if>
+      </do_all>
+    </do_if>
+  </init>
+
+  <attention min="unknown">
+    <actions>
+      <!-- Stations only: the standoff geometry and travel legs assume a stationary target. -->
+      <do_if value="not @$target.isclass.station">
+        <debug_text text="'[Standoff] %1 (%2): target %3 is not a station, order cancelled'.[this.ship.knownname, this.ship.idcode, @$target.knownname]" filter="error"/>
+        <debug_to_file name="'standoff.log'" directory="'standoff'" output="false" text="'[' + player.age + '] ERROR ' + '[Standoff] %1 (%2): target %3 is not a station, order cancelled'.[this.ship.knownname, this.ship.idcode, @$target.knownname]"/>
+        <resume label="finish"/>
+      </do_if>
+
+      <label name="loop"/>
+      <!-- Settings (Extension Options > Standoff Attack), kept in player.entity.$StandoffSettings.
+           Defaults here match the options menu, so the order works even without it. -->
+      <set_value name="$cfg" exact="@player.entity.$StandoffSettings"/>
+      <set_value name="$dbg" exact="if (@$cfg.$debug == true) then 1 else (if @$cfg.$debug then $cfg.$debug else 0)"/>
+      <set_value name="$frac" exact="if $rangefraction gt 0 then [$rangefraction, 30].max / 100.0 else (if @$cfg.$rangefraction then $cfg.$rangefraction else 0.75)"/>
+
+      <!-- Orders resumed from a save made with an older version have no state yet -->
+      <do_if value="not @$st.$slotcount">
+        <set_value name="$st" exact="table[$route = [], $arrived = false, $parked = false, $assigned = null, $assignused = false, $unfit = 0, $tried = [], $aim = null, $face = table[$bestcos = -2, $turnfail = 0, $cantface = false, $lasthit = null, $lastturn = null, $aimdir = null], $state = '', $escaping = false, $slot = [@$slot, 0].max, $slotcount = [@$slotcount, 1].max]"/>
+      </do_if>
+
+      <run_script name="'fight.standoff.step'" result="$res">
+        <param name="target" value="$target"/>
+        <param name="rangefraction" value="$frac"/>
+        <param name="st" value="$st"/>
+        <param name="leader" value="$leader"/>
+        <param name="holdclear" value="$holdclear"/>
+        <param name="spreadangle" value="$spreadangle"/>
+        <param name="replan" value="$replan"/>
+        <param name="traveltime" value="if $cfg and $cfg.$traveltime? then $cfg.$traveltime else 60s"/>
+        <param name="distancemode" value="if @$cfg.$distancemode then $cfg.$distancemode else 'centre'"/>
+        <param name="rangebasis" value="if @$cfg.$rangebasis then $cfg.$rangebasis else 'main'"/>
+        <param name="relocnormal" value="if $cfg and $cfg.$planebias? then $cfg.$planebias else true"/>
+        <param name="cap" value="if @$cfg.$modcap then $cfg.$modcap else 10"/>
+        <param name="parkdist" value="if @$cfg.$parkdist then $cfg.$parkdist else 20000"/>
+        <param name="usepark" value="if $cfg and $cfg.$usepark? then $cfg.$usepark else true"/>
+        <param name="spreadstep" value="if $spreadstep then $spreadstep else 25"/>
+        <param name="dbg" value="$dbg"/>
+      </run_script>
+      <!-- The step works on a copy of the state: keep what it returns -->
+      <do_if value="@$res.$st">
+        <set_value name="$st" exact="$res.$st"/>
+      </do_if>
+      <do_if value="$res.$done">
+        <resume label="finish"/>
+      </do_if>
+      <set_value name="$engage" exact="if $cfg and $cfg.$engageothers? then $cfg.$engageothers else true"/>
+
+      <!-- Tell the defence officer (fight.attack.object.capital) what to shoot.
+           param2 = target; param3 = [secondarytargets, allowothertargets, checkrelation,
+           disabletargets, disablehullpercentagethreshold, behaviortargetclasses, aimtarget,
+           shootindestructible, forcereset]; -1 leaves a value unchanged.
+           aimtarget is the module we are holding off from and facing, so main batteries
+           fire where the nose points. Sent only when the aim changes (or when the commander
+           asks subordinates to re-send), because every signal restarts the defence
+           officer's targeting and re-locks its main batteries. -->
+      <do_if value="not $holdclear and @$res.$aim.exists and this.ship.defencenpc.exists and ($res.$aim != $lastaim or $forcesignal)">
+        <do_if value="$lastaim == null">
+          <!-- First signal: set target and options ("engage other targets" setting, keep checkrelation) -->
+          <signal_objects object="this.ship.defencenpc" param="'attack'" param2="$target" param3="[null, $engage, -1, null, -1, null, $res.$aim, -1, false]"/>
+        </do_if>
+        <do_else>
+          <!-- Later signals: change only the aim module, as vanilla does -->
+          <signal_objects object="this.ship.defencenpc" param="'attack'" param2="$target" param3="[-1, -1, -1, -1, -1, -1, $res.$aim, -1]"/>
+        </do_else>
+        <do_if value="$dbg ge 1"><debug_to_file name="'standoff.log'" directory="'standoff'" output="not @player.entity.$StandoffSettings.$debugfileonly" text="'[' + player.age + '] ' + '[Standoff] %1 (%2): signalled defence officer %3 to attack %4, aim %5, others %6'.[this.ship.knownname, this.ship.idcode, this.ship.defencenpc, $target.knownname, $res.$aim.knownname, $engage]"/></do_if>
+        <set_value name="$lastaim" exact="$res.$aim"/>
+        <set_value name="$forcesignal" exact="false"/>
+        <!-- Commander: our signal is relayed to subordinates' defence officers; have the ones
+             running a standoff copy re-send their own aim module. -->
+        <do_if value="$leader == null">
+          <do_all exact="this.ship.subordinates.count" counter="$i">
+            <do_if value="this.ship.subordinates.{$i}.pilot.exists">
+              <signal_objects object="this.ship.subordinates.{$i}.pilot" param="'standoff_reaim'" param2="this.ship"/>
+            </do_if>
+          </do_all>
+        </do_if>
+      </do_if>
+      <do_elseif value="not this.ship.defencenpc.exists">
+        <debug_text text="'[Standoff] %1 (%2): no defence officer, nothing will fire'.[this.ship.knownname, this.ship.idcode]" filter="error"/>
+        <debug_to_file name="'standoff.log'" directory="'standoff'" output="false" text="'[' + player.age + '] ERROR ' + '[Standoff] %1 (%2): no defence officer, nothing will fire'.[this.ship.knownname, this.ship.idcode]"/>
+      </do_elseif>
+
+      <wait min="1s" max="2s"/>
+      <resume label="loop"/>
+
+      <label name="finish"/>
+      <do_if value="this.ship.defencenpc.exists">
+        <signal_objects object="this.ship.defencenpc" param="'attack'" param2="null" param3="[null, null, null, null, null, null, null, null, false]"/>
+      <!-- Cancel any fixed-target lock on the weapons (vanilla's own release call) -->
+      <stop_shooting object="this.ship"/>
+      <remove_value name="this.$StandoffActive"/>
+      <stop_shooting object="this.ship" missiles="true"/>
+      </do_if>
+    </actions>
+  </attention>
+  <!-- When the order is cancelled or replaced, release the defence officer's target. -->
+  <on_abort>
+    <!-- Runs whenever this order's script is aborted: on cancellation, but also when the pilot
+         hands control to the player (the order stays queued and restarts when the player leaves
+         the seat; at that moment player.occupiedship is not yet this ship). Only this ship is
+         cleaned up - subordinates follow the commander's active order themselves (order_ready
+         handler). Release the fixed-target main-battery lock and the defence officer's target.
+         $StandoffActive stays set for the MD lock release; it is cleared in "finish". -->
+    <stop_shooting object="this.ship"/>
+    <stop_shooting object="this.ship" missiles="true"/>
+    <do_if value="this.ship.defencenpc.exists">
+      <signal_objects object="this.ship.defencenpc" param="'attack'" param2="null" param3="[null, null, null, null, null, null, null, null, false]"/>
+    </do_if>
+  </on_abort>
+
+</aiscript>

@@ -1,0 +1,289 @@
+<?xml version="1.0" encoding="utf-8"?>
+<mdscript name="Khaak_Hybrid_Batteries" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="md.xsd">
+  <cues>
+    <cue name="Start" namespace="this" version="1">
+      <cues>
+
+        <!-- Gate 1: the Xenon/Kha'ak endgame crisis was resolved at least once in this save
+             (either before this mod was installed, or later).
+             The crisis runs as a <library> instance: md.FactionLogic.XenonFactionLogic_KhaakCrisis.
+             When the crisis is resolved, vanilla End_Game_Restart_Crisis sets $RestartOfferTime in that
+             instance's namespace. The variable survives a later crisis restart (reset_cue does not clear it),
+             so its existence means "resolved at least once". -->
+        <cue name="Crisis_Resolved" checkinterval="30s">
+          <conditions>
+            <check_value value="md.FactionLogic.XenonFactionLogic_KhaakCrisis.$RestartOfferTime?"/>
+          </conditions>
+          <cues>
+
+            <!-- Gate 2: the player owns the vanilla main battery blueprint for that ship.
+                 The vanilla wares are looked up by name ('@' = no error if missing), so
+                 without the Terran or Boron DLC the lookup is null and that cue never fires. -->
+            <cue name="Unhide_Research_ATF" checkinterval="30s">
+              <conditions>
+                <check_value value="typeof @ware.{'weapon_atf_xl_battleship_01_mk1'} == datatype.ware"/>
+                <check_value value="player.blueprints.{ware.{'weapon_atf_xl_battleship_01_mk1'}}.any.exists"/>
+              </conditions>
+              <actions>
+                <add_encyclopedia_entry type="researchables" item="'research_khb_battery_atf'"/>
+                <run_actions ref="Notify_Player">
+                  <param name="Title" value="{72400,201}"/>
+                  <param name="Text"  value="{72400,202}"/>
+                </run_actions>
+              </actions>
+            </cue>
+
+            <cue name="Unhide_Research_BOR" checkinterval="30s">
+              <conditions>
+                <check_value value="typeof @ware.{'weapon_bor_l_beam_01_mk1'} == datatype.ware"/>
+                <check_value value="player.blueprints.{ware.{'weapon_bor_l_beam_01_mk1'}}.any.exists"/>
+              </conditions>
+              <actions>
+                <add_encyclopedia_entry type="researchables" item="'research_khb_battery_bor'"/>
+                <run_actions ref="Notify_Player">
+                  <param name="Title" value="{72400,211}"/>
+                  <param name="Text"  value="{72400,212}"/>
+                </run_actions>
+              </actions>
+            </cue>
+
+            <cue name="Unhide_Research_ARG" checkinterval="30s">
+              <conditions>
+                <check_value value="typeof @ware.{'weapon_arg_l_destroyer_01_mk1'} == datatype.ware"/>
+                <check_value value="player.blueprints.{ware.{'weapon_arg_l_destroyer_01_mk1'}}.any.exists"/>
+              </conditions>
+              <actions>
+                <add_encyclopedia_entry type="researchables" item="'research_khb_battery_arg'"/>
+                <run_actions ref="Notify_Player">
+                  <param name="Title" value="{72400,221}"/>
+                  <param name="Text"  value="{72400,222}"/>
+                </run_actions>
+              </actions>
+            </cue>
+
+            <cue name="Unhide_Research_PAR" checkinterval="30s">
+              <conditions>
+                <check_value value="typeof @ware.{'weapon_par_l_destroyer_01_mk1'} == datatype.ware"/>
+                <check_value value="player.blueprints.{ware.{'weapon_par_l_destroyer_01_mk1'}}.any.exists"/>
+              </conditions>
+              <actions>
+                <add_encyclopedia_entry type="researchables" item="'research_khb_battery_par'"/>
+                <run_actions ref="Notify_Player">
+                  <param name="Title" value="{72400,231}"/>
+                  <param name="Text"  value="{72400,232}"/>
+                </run_actions>
+              </actions>
+            </cue>
+
+            <cue name="Unhide_Research_SPL" checkinterval="30s">
+              <conditions>
+                <check_value value="typeof @ware.{'weapon_spl_l_destroyer_01_mk1'} == datatype.ware"/>
+                <check_value value="player.blueprints.{ware.{'weapon_spl_l_destroyer_01_mk1'}}.any.exists"/>
+              </conditions>
+              <actions>
+                <add_encyclopedia_entry type="researchables" item="'research_khb_battery_spl'"/>
+                <run_actions ref="Notify_Player">
+                  <param name="Title" value="{72400,241}"/>
+                  <param name="Text"  value="{72400,242}"/>
+                </run_actions>
+              </actions>
+            </cue>
+            <cue name="Unhide_Research_TEL" checkinterval="30s">
+              <conditions>
+                <check_value value="typeof @ware.{'weapon_tel_l_destroyer_01_mk1'} == datatype.ware"/>
+                <check_value value="player.blueprints.{ware.{'weapon_tel_l_destroyer_01_mk1'}}.any.exists"/>
+              </conditions>
+              <actions>
+                <add_encyclopedia_entry type="researchables" item="'research_khb_battery_tel'"/>
+                <run_actions ref="Notify_Player">
+                  <param name="Title" value="{72400,251}"/>
+                  <param name="Text"  value="{72400,252}"/>
+                </run_actions>
+              </actions>
+            </cue>
+
+          </cues>
+        </cue>
+
+
+        <!-- Finishing the research grants the blueprint. -->
+        <cue name="Research_Finished_ATF" instantiate="true">
+          <conditions>
+            <event_player_research_unlocked ware="ware.research_khb_battery_atf"/>
+          </conditions>
+          <actions>
+            <add_blueprints wares="ware.weapon_atf_xl_battleship_khb_mk1"/>
+          </actions>
+          <cues>
+            <!-- Boso Ta video message, as vanilla does for the Xenon equipment research.
+                 Waits until no mentor has spoken for 1 minute, so it does not talk over other characters. -->
+            <cue name="Research_Finished_ATF_Wait" checkinterval="5s">
+              <conditions>
+                <check_value value="@md.$PersistentCharacters.$BosoTa.exists"/>
+                <check_value value="player.age ge (md.$LastMentorSpeak + 1min)"/>
+              </conditions>
+              <cues>
+                <cue name="Research_Finished_ATF_Speak" ref="md.LIB_Dialog.Speak_Actor">
+                  <param name="Actor"         value="md.$PersistentCharacters.$BosoTa"/>
+                  <param name="CutsceneKey"   value="table[$key = 'ShowCharacterBoron']"/>
+                  <param name="DelayInitial"  value="2s"/>
+                  <param name="Lines"         value="[[ [30201174, 30201175].random ]]" comment="Astounding results / beyond my expectations"/>
+                  <param name="IsInMission"   value="false"/>
+                </cue>
+              </cues>
+            </cue>
+          </cues>
+        </cue>
+
+        <cue name="Research_Finished_BOR" instantiate="true">
+          <conditions>
+            <event_player_research_unlocked ware="ware.research_khb_battery_bor"/>
+          </conditions>
+          <actions>
+            <add_blueprints wares="ware.weapon_bor_l_beam_khb_mk1"/>
+          </actions>
+          <cues>
+            <!-- Boso Ta video message, as vanilla does for the Xenon equipment research.
+                 Waits until no mentor has spoken for 1 minute, so it does not talk over other characters. -->
+            <cue name="Research_Finished_BOR_Wait" checkinterval="5s">
+              <conditions>
+                <check_value value="@md.$PersistentCharacters.$BosoTa.exists"/>
+                <check_value value="player.age ge (md.$LastMentorSpeak + 1min)"/>
+              </conditions>
+              <cues>
+                <cue name="Research_Finished_BOR_Speak" ref="md.LIB_Dialog.Speak_Actor">
+                  <param name="Actor"         value="md.$PersistentCharacters.$BosoTa"/>
+                  <param name="CutsceneKey"   value="table[$key = 'ShowCharacterBoron']"/>
+                  <param name="DelayInitial"  value="2s"/>
+                  <param name="Lines"         value="[[ [30201174, 30201175].random ]]" comment="Astounding results / beyond my expectations"/>
+                  <param name="IsInMission"   value="false"/>
+                </cue>
+              </cues>
+            </cue>
+          </cues>
+        </cue>
+
+        <cue name="Research_Finished_ARG" instantiate="true">
+          <conditions>
+            <event_player_research_unlocked ware="ware.research_khb_battery_arg"/>
+          </conditions>
+          <actions>
+            <add_blueprints wares="ware.weapon_arg_l_destroyer_khb_mk1"/>
+          </actions>
+          <cues>
+            <cue name="Research_Finished_ARG_Wait" checkinterval="5s">
+              <conditions>
+                <check_value value="@md.$PersistentCharacters.$BosoTa.exists"/>
+                <check_value value="player.age ge (md.$LastMentorSpeak + 1min)"/>
+              </conditions>
+              <cues>
+                <cue name="Research_Finished_ARG_Speak" ref="md.LIB_Dialog.Speak_Actor">
+                  <param name="Actor"         value="md.$PersistentCharacters.$BosoTa"/>
+                  <param name="CutsceneKey"   value="table[$key = 'ShowCharacterBoron']"/>
+                  <param name="DelayInitial"  value="2s"/>
+                  <param name="Lines"         value="[[ [30201174, 30201175].random ]]" comment="Astounding results / beyond my expectations"/>
+                  <param name="IsInMission"   value="false"/>
+                </cue>
+              </cues>
+            </cue>
+          </cues>
+        </cue>
+
+        <cue name="Research_Finished_PAR" instantiate="true">
+          <conditions>
+            <event_player_research_unlocked ware="ware.research_khb_battery_par"/>
+          </conditions>
+          <actions>
+            <add_blueprints wares="ware.weapon_par_l_destroyer_khb_mk1"/>
+          </actions>
+          <cues>
+            <cue name="Research_Finished_PAR_Wait" checkinterval="5s">
+              <conditions>
+                <check_value value="@md.$PersistentCharacters.$BosoTa.exists"/>
+                <check_value value="player.age ge (md.$LastMentorSpeak + 1min)"/>
+              </conditions>
+              <cues>
+                <cue name="Research_Finished_PAR_Speak" ref="md.LIB_Dialog.Speak_Actor">
+                  <param name="Actor"         value="md.$PersistentCharacters.$BosoTa"/>
+                  <param name="CutsceneKey"   value="table[$key = 'ShowCharacterBoron']"/>
+                  <param name="DelayInitial"  value="2s"/>
+                  <param name="Lines"         value="[[ [30201174, 30201175].random ]]" comment="Astounding results / beyond my expectations"/>
+                  <param name="IsInMission"   value="false"/>
+                </cue>
+              </cues>
+            </cue>
+          </cues>
+        </cue>
+
+        <cue name="Research_Finished_SPL" instantiate="true">
+          <conditions>
+            <event_player_research_unlocked ware="ware.research_khb_battery_spl"/>
+          </conditions>
+          <actions>
+            <add_blueprints wares="ware.weapon_spl_l_destroyer_khb_mk1"/>
+          </actions>
+          <cues>
+            <cue name="Research_Finished_SPL_Wait" checkinterval="5s">
+              <conditions>
+                <check_value value="@md.$PersistentCharacters.$BosoTa.exists"/>
+                <check_value value="player.age ge (md.$LastMentorSpeak + 1min)"/>
+              </conditions>
+              <cues>
+                <cue name="Research_Finished_SPL_Speak" ref="md.LIB_Dialog.Speak_Actor">
+                  <param name="Actor"         value="md.$PersistentCharacters.$BosoTa"/>
+                  <param name="CutsceneKey"   value="table[$key = 'ShowCharacterBoron']"/>
+                  <param name="DelayInitial"  value="2s"/>
+                  <param name="Lines"         value="[[ [30201174, 30201175].random ]]" comment="Astounding results / beyond my expectations"/>
+                  <param name="IsInMission"   value="false"/>
+                </cue>
+              </cues>
+            </cue>
+          </cues>
+        </cue>
+        <cue name="Research_Finished_TEL" instantiate="true">
+          <conditions>
+            <event_player_research_unlocked ware="ware.research_khb_battery_tel"/>
+          </conditions>
+          <actions>
+            <add_blueprints wares="ware.weapon_tel_l_destroyer_khb_mk1"/>
+          </actions>
+          <cues>
+            <cue name="Research_Finished_TEL_Wait" checkinterval="5s">
+              <conditions>
+                <check_value value="@md.$PersistentCharacters.$BosoTa.exists"/>
+                <check_value value="player.age ge (md.$LastMentorSpeak + 1min)"/>
+              </conditions>
+              <cues>
+                <cue name="Research_Finished_TEL_Speak" ref="md.LIB_Dialog.Speak_Actor">
+                  <param name="Actor"         value="md.$PersistentCharacters.$BosoTa"/>
+                  <param name="CutsceneKey"   value="table[$key = 'ShowCharacterBoron']"/>
+                  <param name="DelayInitial"  value="2s"/>
+                  <param name="Lines"         value="[[ [30201174, 30201175].random ]]" comment="Astounding results / beyond my expectations"/>
+                  <param name="IsInMission"   value="false"/>
+                </cue>
+              </cues>
+            </cue>
+          </cues>
+        </cue>
+
+      </cues>
+    </cue>
+
+    <!-- Incoming message from Boso Ta. Falls back to his name if the character is unavailable. -->
+    <library name="Notify_Player" purpose="run_actions">
+      <params>
+        <param name="Title"/>
+        <param name="Text"/>
+      </params>
+      <actions>
+        <set_value name="$Boso" exact="@md.$PersistentCharacters.$BosoTa"/>
+        <do_if value="$Boso and $Boso.exists">
+          <write_incoming_message title="$Title" text="$Text" source="$Boso" highpriority="true"/>
+        </do_if>
+        <do_else>
+          <write_incoming_message title="$Title" text="$Text" source="{72400,200}" highpriority="true"/>
+        </do_else>
+      </actions>
+    </library>
+  </cues>
+</mdscript>

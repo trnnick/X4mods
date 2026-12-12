@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<macros>
+  <!-- Vanilla 1890 hull / 810 shield dmg, 2/s, magazine 3 + 3.2 s, heat 625, lifetime 5 (8.7 km), shots stick 12 s.
+       Hybrid: 4000 / 1715 dmg, 3.2/s, magazine 3 + 2.6 s, heat 450, 9.6 km, no sticking. Xenon L plasma look and sound (no area damage). -->
+  <macro name="bullet_khb_tel_l_xen_mk1_macro" class="bullet">
+    <component ref="bullet_xen_l_plasma_01_mk1" />
+    <properties>
+      <ammunition value="3" reload="2.6" />
+      <bullet speed="1740" lifetime="5.5" amount="1" barrelamount="1" icon="weapon_laser_mk1" timediff="0.15" angle="0.55" maxhits="1" ricochet="0" scale="0" attach="0" />
+      <heat value="450" />
+      <reload rate="3.2" />
+      <damage value="4000" shield="1715" shielddisruption="10" repair="0" />
+      <effects>
+        <bigobjectimpact inside="impact_xen_l_plasma_01_mk1_bigobject_inside" ref="impact_xen_l_plasma_01_mk1_bigobject" />
+        <impact inside="impact_xen_l_plasma_01_mk1_inside" ref="impact_xen_l_plasma_01_mk1" />
+        <launch ref="muzzle_xen_l_plasma_01_mk1" />
+      </effects>
+      <sounds>
+        <firing ref="turret_xen_l_plasma_01_mk1_flyby" repeat="-1" />
+      </sounds>
+      <weapon system="weapon_standard" />
+    </properties>
+  </macro>
+</macros>

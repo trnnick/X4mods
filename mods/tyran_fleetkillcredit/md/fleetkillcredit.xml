@@ -1,0 +1,383 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Fleet Kill Credit by tyran_nick
+  Based on the mod Better Kill Credit by Mysterial.
+-->
+<mdscript name="FleetKillCredit" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="md.xsd">
+  <cues>
+
+    <!-- ============================================================
+         Settings. Defaults live here so the mod works without
+         SirNukes Mod Support APIs; the options menu only overrides them.
+         Percentages, km and minutes are stored as plain numbers so they
+         match the slider values directly.
+         ============================================================ -->
+    <cue name="Settings" version="1">
+      <actions>
+        <set_value name="$FleetCredit" exact="true"/>
+        <set_value name="$AssistCredit" exact="true"/>
+        <set_value name="$AssistThreshold" exact="100" comment="percent"/>
+        <set_value name="$LargeMultiplier" exact="150" comment="percent"/>
+        <set_value name="$TurretWeight" exact="33" comment="percent"/>
+        <set_value name="$CountMissiles" exact="false"/>
+        <set_value name="$IncludeSmall" exact="false"/>
+        <set_value name="$RequireBounty" exact="true"/>
+        <set_value name="$TrackTimeout" exact="5" comment="minutes"/>
+        <set_value name="$RelationPenalty" exact="false" comment="reputation loss with the victim's faction for kills credited by this mod"/>
+        <set_value name="$SilentRemote" exact="true"/>
+        <set_value name="$RemoteDistance" exact="80" comment="km"/>
+        <set_value name="$AlwaysSilent" exact="false"/>
+        <set_value name="$RemoteNotify" exact="false"/>
+        <set_value name="$LogRepOnly" exact="false"/>
+        <set_value name="$Debug" exact="false"/>
+      </actions>
+    </cue>
+
+    <!-- ============================================================
+         Optional: SirNukes Mod Support APIs (Simple Menu Options).
+         If the API is not installed, these cues simply never fire.
+         Valid widget types are 'button' and 'slidercell'. The API stores the
+         player's choices itself and signals OptionChanged on registration
+         with the stored value, so Settings always ends up in sync.
+         ============================================================ -->
+    <cue name="RegisterOptions" instantiate="true" namespace="this">
+      <conditions>
+        <event_cue_signalled cue="md.Simple_Menu_Options.Reloaded"/>
+      </conditions>
+      <actions>
+        <set_value name="$options" exact="[
+          table[$id = 'fkc_fleet',          $name = {170064, 1},  $mouseover = {170064, 2},  $type = 'button', $default = if Settings.$FleetCredit then 1 else 0],
+          table[$id = 'fkc_assist',         $name = {170064, 3},  $mouseover = {170064, 4},  $type = 'button', $default = if Settings.$AssistCredit then 1 else 0],
+          table[$id = 'fkc_threshold',      $name = {170064, 5},  $mouseover = {170064, 6},  $type = 'slidercell', $default = Settings.$AssistThreshold, $args = table[$min = 25,  $max = 300, $step = 5,  $suffix = '%']],
+          table[$id = 'fkc_large',          $name = {170064, 7},  $mouseover = {170064, 8},  $type = 'slidercell', $default = Settings.$LargeMultiplier, $args = table[$min = 100, $max = 300, $step = 10, $suffix = '%']],
+          table[$id = 'fkc_turrets',        $name = {170064, 9},  $mouseover = {170064, 10}, $type = 'slidercell', $default = Settings.$TurretWeight,    $args = table[$min = 0,   $max = 100, $step = 1,  $suffix = '%']],
+          table[$id = 'fkc_missiles',       $name = {170064, 11}, $mouseover = {170064, 12}, $type = 'button', $default = if Settings.$CountMissiles then 1 else 0],
+          table[$id = 'fkc_small',          $name = {170064, 13}, $mouseover = {170064, 14}, $type = 'button', $default = if Settings.$IncludeSmall then 1 else 0],
+          table[$id = 'fkc_bounty',         $name = {170064, 15}, $mouseover = {170064, 16}, $type = 'button', $default = if Settings.$RequireBounty then 1 else 0],
+          table[$id = 'fkc_timeout',        $name = {170064, 17}, $mouseover = {170064, 18}, $type = 'slidercell', $default = Settings.$TrackTimeout,    $args = table[$min = 1,   $max = 15,  $step = 1,  $suffix = ' min']],
+          table[$id = 'fkc_relpenalty',     $name = {170064, 31}, $mouseover = {170064, 32}, $type = 'button', $default = if Settings.$RelationPenalty then 1 else 0],
+          table[$id = 'fkc_silent',         $name = {170064, 19}, $mouseover = {170064, 20}, $type = 'button', $default = if Settings.$SilentRemote then 1 else 0],
+          table[$id = 'fkc_distance',       $name = {170064, 21}, $mouseover = {170064, 22}, $type = 'slidercell', $default = Settings.$RemoteDistance,  $args = table[$min = 20,  $max = 200, $step = 5,  $suffix = ' km']],
+          table[$id = 'fkc_alwayssilent',   $name = {170064, 23}, $mouseover = {170064, 24}, $type = 'button', $default = if Settings.$AlwaysSilent then 1 else 0],
+          table[$id = 'fkc_notify',         $name = {170064, 25}, $mouseover = {170064, 26}, $type = 'button', $default = if Settings.$RemoteNotify then 1 else 0],
+          table[$id = 'fkc_logreponly',     $name = {170064, 27}, $mouseover = {170064, 28}, $type = 'button', $default = if Settings.$LogRepOnly then 1 else 0],
+          table[$id = 'fkc_debug',          $name = {170064, 29}, $mouseover = {170064, 30}, $type = 'button', $default = if Settings.$Debug then 1 else 0]
+          ]"/>
+        <do_all exact="$options.count" counter="$i">
+          <set_value name="$options.{$i}.$category" exact="{170064, 0}"/>
+          <set_value name="$options.{$i}.$callback" exact="OptionChanged"/>
+          <signal_cue_instantly cue="md.Simple_Menu_Options.Register_Option" param="$options.{$i}"/>
+        </do_all>
+      </actions>
+    </cue>
+
+    <cue name="OptionChanged" instantiate="true" namespace="this">
+      <conditions>
+        <event_cue_signalled/>
+      </conditions>
+      <actions>
+        <set_value name="$id" exact="event.param.$id"/>
+        <set_value name="$value" exact="event.param.$value"/>
+        <do_if value="$id == 'fkc_fleet'">
+          <set_value name="Settings.$FleetCredit" exact="$value != 0"/>
+        </do_if>
+        <do_elseif value="$id == 'fkc_assist'">
+          <set_value name="Settings.$AssistCredit" exact="$value != 0"/>
+        </do_elseif>
+        <do_elseif value="$id == 'fkc_threshold'">
+          <set_value name="Settings.$AssistThreshold" exact="$value"/>
+        </do_elseif>
+        <do_elseif value="$id == 'fkc_large'">
+          <set_value name="Settings.$LargeMultiplier" exact="$value"/>
+        </do_elseif>
+        <do_elseif value="$id == 'fkc_turrets'">
+          <set_value name="Settings.$TurretWeight" exact="$value"/>
+        </do_elseif>
+        <do_elseif value="$id == 'fkc_missiles'">
+          <set_value name="Settings.$CountMissiles" exact="$value != 0"/>
+        </do_elseif>
+        <do_elseif value="$id == 'fkc_small'">
+          <set_value name="Settings.$IncludeSmall" exact="$value != 0"/>
+        </do_elseif>
+        <do_elseif value="$id == 'fkc_bounty'">
+          <set_value name="Settings.$RequireBounty" exact="$value != 0"/>
+        </do_elseif>
+        <do_elseif value="$id == 'fkc_timeout'">
+          <set_value name="Settings.$TrackTimeout" exact="$value"/>
+        </do_elseif>
+        <do_elseif value="$id == 'fkc_relpenalty'">
+          <set_value name="Settings.$RelationPenalty" exact="$value != 0"/>
+        </do_elseif>
+        <do_elseif value="$id == 'fkc_silent'">
+          <set_value name="Settings.$SilentRemote" exact="$value != 0"/>
+        </do_elseif>
+        <do_elseif value="$id == 'fkc_distance'">
+          <set_value name="Settings.$RemoteDistance" exact="$value"/>
+        </do_elseif>
+        <do_elseif value="$id == 'fkc_alwayssilent'">
+          <set_value name="Settings.$AlwaysSilent" exact="$value != 0"/>
+        </do_elseif>
+        <do_elseif value="$id == 'fkc_notify'">
+          <set_value name="Settings.$RemoteNotify" exact="$value != 0"/>
+        </do_elseif>
+        <do_elseif value="$id == 'fkc_logreponly'">
+          <set_value name="Settings.$LogRepOnly" exact="$value != 0"/>
+        </do_elseif>
+        <do_elseif value="$id == 'fkc_debug'">
+          <set_value name="Settings.$Debug" exact="$value != 0"/>
+        </do_elseif>
+        <debug_text text="'FleetKillCredit: option %s set to %s'.[$id, $value]" chance="if Settings.$Debug then 100 else 0"/>
+      </actions>
+    </cue>
+
+    <!-- ============================================================
+         Assist credit: track damage dealt by player-owned ships to
+         hostile targets, and award the kill if someone else finishes it.
+         ============================================================ -->
+    <cue name="AttackAccumulator">
+      <actions>
+        <create_group groupname="$Monitored"/>
+      </actions>
+      <cues>
+        <cue name="FirstDamage" instantiate="true" namespace="this">
+          <conditions>
+            <event_player_owned_attacked_object/>
+            <check_value value="Settings.$AssistCredit"/>
+            <check_value value="event.param.isoperational"/>
+          </conditions>
+          <actions>
+            <!-- Normalise both sides to the ship or station they belong to (hits can come from or land on components) -->
+            <set_value name="$Target" exact="if event.param2.isclass.defensible then event.param2 else @event.param2.defensible"/>
+            <set_value name="$Attacker" exact="if event.param.isclass.defensible then event.param else @event.param.defensible"/>
+            <do_if value="$Target and $Attacker and @$Target.isoperational and @$Attacker.isplayerowned and AttackAccumulator.$Monitored.indexof.{$Target} == 0">
+              <include_actions ref="IsAssistTarget"/>
+              <do_if value="$IsValid">
+                <include_actions ref="EstimateDps"/>
+                <do_if value="$Dps gt 0" comment="ignore damage from objects without weapons, e.g. ramming or death explosions">
+                  <add_to_group groupname="AttackAccumulator.$Monitored" object="$Target"/>
+                  <signal_cue_instantly cue="MonitorTarget" param="[$Target, $Attacker, $Dps]"/>
+                </do_if>
+              </do_if>
+            </do_if>
+          </actions>
+        </cue>
+
+        <cue name="MonitorTarget" instantiate="true" namespace="this">
+          <conditions>
+            <event_cue_signalled/>
+          </conditions>
+          <actions>
+            <set_value name="$Target" exact="event.param.{1}"/>
+            <set_value name="$LastHitTime" exact="player.age"/>
+            <set_value name="$Damage" exact="event.param.{3}"/>
+            <!-- base requirement: lower of shield and hull, or half the hull without shields -->
+            <set_value name="$BaseRequired" exact="if ($Target.maxshield le 0) then ($Target.maxhull / 2.0) else [$Target.maxhull, $Target.maxshield].min"/>
+            <set_value name="$IsLarge" exact="$Target.isclass.[class.ship_l, class.ship_xl, class.station]"/>
+            <create_group groupname="$PlayerAttackers"/>
+            <add_to_group groupname="$PlayerAttackers" object="event.param.{2}"/>
+            <debug_text text="'FleetKillCredit: tracking %s %s (%s), base requirement %s, first hit %s'.[@$Target.idcode, @$Target.knownname, $Target, $BaseRequired, $Damage]" chance="if Settings.$Debug then 100 else 0"/>
+            <do_if value="$BaseRequired le 0" comment="no usable hull/shield values: nothing sensible to measure against">
+              <remove_from_group group="AttackAccumulator.$Monitored" object="$Target"/>
+              <cancel_cue cue="MonitorTarget"/>
+            </do_if>
+          </actions>
+          <cues>
+            <cue name="MonitorTimeout" checkinterval="30s">
+              <conditions>
+                <check_value value="player.age - $LastHitTime ge Settings.$TrackTimeout * 1min"/>
+              </conditions>
+              <actions>
+                <debug_text text="'FleetKillCredit: stopped tracking %s (timeout)'.[$Target]" chance="if Settings.$Debug then 100 else 0"/>
+                <remove_from_group group="AttackAccumulator.$Monitored" object="$Target"/>
+                <cancel_cue cue="MonitorTarget"/>
+              </actions>
+            </cue>
+
+            <cue name="MonitorDamage" instantiate="true">
+              <conditions>
+                <event_player_owned_attacked_object attacked="$Target"/>
+                <check_value value="event.param.isoperational"/>
+                <check_value value="player.age - $LastHitTime ge 1s" comment="no raw damage values available, so sample DPS at most once per second"/>
+              </conditions>
+              <actions>
+                <set_value name="$Attacker" exact="if event.param.isclass.defensible then event.param else @event.param.defensible"/>
+                <do_if value="$Attacker and @$Attacker.isplayerowned">
+                  <include_actions ref="EstimateDps"/>
+                  <do_if value="$Dps gt 0">
+                    <set_value name="$LastHitTime" exact="player.age"/>
+                    <set_value name="$Damage" exact="$Dps" operation="add"/>
+                    <add_to_group groupname="$PlayerAttackers" object="$Attacker"/>
+                  </do_if>
+                </do_if>
+              </actions>
+            </cue>
+
+            <cue name="MonitorKilled">
+              <conditions>
+                <check_any>
+                  <event_object_destroyed object="$Target"/>
+                  <event_object_abandoned object="$Target"/>
+                  <event_object_changed_owner object="$Target"/>
+                </check_any>
+              </conditions>
+              <actions>
+                <do_if value="event.name == 'event_object_destroyed' and Settings.$AssistCredit">
+                  <set_value name="$FinalKiller" exact="if @event.param.isclass.defensible then event.param else @event.param.defensible"/>
+                  <!-- Kills already credited elsewhere: by the ship the player controls (vanilla), or by another player-owned ship when fleet credit is on -->
+                  <set_value name="$AlreadyCredited" exact="@$FinalKiller.isplayerowned and (Settings.$FleetCredit or $FinalKiller == player.controlled)"/>
+                  <set_value name="$Required" exact="$BaseRequired * Settings.$AssistThreshold / 100.0"/>
+                  <do_if value="$IsLarge">
+                    <set_value name="$Required" exact="$Required * Settings.$LargeMultiplier / 100.0"/>
+                  </do_if>
+                  <debug_text text="'FleetKillCredit: %s destroyed by %s, damage %s / required %s, attackers %s, already credited %s'.[$Target, @$FinalKiller.knownname, $Damage, $Required, $PlayerAttackers.count, $AlreadyCredited]" chance="if Settings.$Debug then 100 else 0"/>
+                  <do_if value="not $AlreadyCredited and $Damage ge $Required and $PlayerAttackers.count gt 0">
+                    <set_value name="$BaseObject" exact="$Target"/>
+                    <set_value name="$object" exact="$Target"/>
+                    <set_value name="$KillMethod" exact="event.param2"/>
+                    <set_value name="$Killer" exact="$PlayerAttackers.random"/>
+                    <include_actions ref="SendToAttackResponse"/>
+                  </do_if>
+                </do_if>
+                <remove_from_group group="AttackAccumulator.$Monitored" object="$Target"/>
+                <cancel_cue cue="MonitorTarget"/>
+              </actions>
+            </cue>
+          </cues>
+        </cue>
+      </cues>
+    </cue>
+
+    <!-- use with include_actions. in: $Target. out: $IsValid -->
+    <library name="IsAssistTarget">
+      <actions>
+        <set_value name="$IsValid" exact="false"/>
+        <do_if value="$Target.owner and $Target.owner != faction.player and $Target.owner != faction.ownerless">
+          <do_if value="not $Target.isrelationchangedisabled and not @$Target.isvisitor">
+            <do_if value="$Target.isclass.[class.ship_m, class.ship_l, class.ship_xl, class.station] or (Settings.$IncludeSmall and $Target.isclass.ship_s)">
+              <do_if value="$Target.hasrelation.enemy.{faction.player}">
+                <do_if value="not Settings.$RequireBounty or $Target.relationchange.policefaction.bounty gt 0Cr">
+                  <set_value name="$IsValid" exact="true"/>
+                </do_if>
+              </do_if>
+            </do_if>
+          </do_if>
+        </do_if>
+      </actions>
+    </library>
+
+    <!-- use with include_actions. in: $Attacker (ship or station). out: $Dps -->
+    <library name="EstimateDps">
+      <actions>
+        <set_value name="$Dps" exact="0"/>
+        <do_if value="$Attacker.isoperational">
+          <set_value name="$DpsGuns" exact="$Attacker.dps.lasers.all"/>
+          <do_if value="Settings.$CountMissiles or $DpsGuns le 0">
+            <set_value name="$DpsGuns" exact="$Attacker.dps.missiles.all" operation="add"/>
+          </do_if>
+          <set_value name="$Dps" exact="[$DpsGuns, $Attacker.dps.turrets.all * Settings.$TurretWeight / 100.0].max"/>
+          <remove_value name="$DpsGuns"/>
+        </do_if>
+      </actions>
+    </library>
+
+    <!-- ============================================================
+         Hand a kill to vanilla's AttackResponse, as if the player made it.
+         use with include_actions
+         required vars: $object, $BaseObject, $KillMethod, $Killer
+         optional vars: $component
+         ============================================================ -->
+    <library name="SendToAttackResponse">
+      <actions>
+        <set_value name="$oldrelation" exact="$BaseObject.relationto.{faction.player}"/>
+        <do_if value="Settings.$RelationPenalty">
+          <change_relation_on_kill killer="$Killer" killed="$BaseObject" method="$KillMethod" result="$relchange"/>
+        </do_if>
+        <do_else>
+          <!-- option off: the kill earns rewards but does not change the player's standing with the victim's faction -->
+          <set_value name="$relchange" exact="false"/>
+        </do_else>
+        <set_value name="$newrelation" exact="$BaseObject.relationto.{faction.player}"/>
+
+        <do_if value="Settings.$RelationPenalty and @$object.type == shiptype.escapepod">
+          <set_value name="$podowner" exact="$object.owner"/>
+          <!-- propagate relation change to faction of the pod's passengers, as vanilla does -->
+          <add_faction_relation faction="$podowner" otherfaction="faction.player" value="$newrelation - $oldrelation" reason="relationchangereason.killedobject"/>
+        </do_if>
+
+        <do_if value="$object">
+          <set_value name="$index" exact="md.Notifications.IllegalActivity.$lastvictims.indexof.{$object}"/>
+          <do_if value="$index == 1">
+            <set_value name="$data" exact="md.Notifications.IllegalActivity.$lastvictimdata.{1}"/>
+          </do_if>
+          <do_else>
+            <!-- Create victim data at front of list, or move entry to front -->
+            <do_if value="not $index">
+              <set_value name="$data" exact="[
+                          $object, null, null, null,
+                          -md.Notifications.IllegalActivity.$timeout, -md.Notifications.IllegalActivity.$timeout,
+                          false, false, null, 0,
+                          null, null, null, player.age, null, $Killer, $Killer
+                          ]"/>
+            </do_if>
+            <do_else>
+              <set_value name="$data" exact="md.Notifications.IllegalActivity.$lastvictimdata.{$index}"/>
+              <remove_value name="md.Notifications.IllegalActivity.$lastvictims.{$index}"/>
+              <remove_value name="md.Notifications.IllegalActivity.$lastvictimdata.{$index}"/>
+            </do_else>
+            <!-- key the entry by the same object we look it up by -->
+            <set_value name="md.Notifications.IllegalActivity.$lastvictims.{1}" operation="insert" exact="$object"/>
+            <set_value name="md.Notifications.IllegalActivity.$lastvictimdata.{1}" operation="insert" exact="$data"/>
+          </do_else>
+          <resize_list list="$data" count="[$data.count, 17].max"/>
+          <set_value name="$data.{2}" exact="if ($Killer.exists and $Killer == player.controlled) then 'event_player_killed_object' else 'event_player_owned_killed_object'"/>
+          <set_value name="$data.{3}" exact="$KillMethod"/>
+          <set_value name="$data.{4}" exact="@$component"/>
+          <set_value name="$data.{11}" exact="$oldrelation"/>
+          <set_value name="$data.{12}" exact="$newrelation"/>
+          <set_value name="$data.{13}" exact="$relchange"/>
+          <set_value name="$data.{15}" exact="relationchangereason.killedobject"/>
+          <set_value name="$data.{16}" exact="$Killer" comment="refobject: where the kill happened"/>
+          <set_value name="$data.{17}" exact="$Killer" comment="attacker"/>
+          <debug_text text="'FleetKillCredit: kill credit for %s %s, credited to %s %s'.[@$object.idcode, @$object.knownname, @$Killer.idcode, @$Killer.knownname]" chance="if Settings.$Debug then 100 else 0"/>
+          <signal_cue_instantly cue="md.Notifications.AttackResponse" param="$data"/>
+        </do_if>
+      </actions>
+    </library>
+
+    <!-- ============================================================
+         Fleet credit: kills by player-owned ships the player is not piloting.
+         ============================================================ -->
+    <cue name="PlayerOwnedKills" instantiate="true" namespace="this">
+      <conditions>
+        <event_player_owned_killed_object/>
+        <check_value value="Settings.$FleetCredit"/>
+        <check_value value="event.param2.isclass.destructible"/>
+        <check_value value="not event.param2.isrelationchangedisabled and (event.param2.isclass.object or not @event.param2.object.isrelationchangedisabled)"/>
+        <check_value value="event.param2.owner and event.param2.owner != faction.player and event.param2.owner != faction.ownerless"/>
+        <check_any>
+          <check_value value="event.param2.isclass.defensible and not event.param2.isvisitor"/>
+          <check_value value="event.param2.defensible and not event.param2.defensible.isvisitor"/>
+        </check_any>
+      </conditions>
+      <actions>
+        <!-- Vanilla (event_player_killed_object) only handles kills from the object the player controls.
+             The killer can be a turret or other component: resolve it to its ship so that object is reliably excluded.
+             A ship the player only rides in, flown by an NPC pilot, is handled here. -->
+        <set_value name="$Killer" exact="if @event.param.isclass.defensible then event.param else @event.param.defensible"/>
+        <do_if value="$Killer and $Killer != player.controlled">
+          <do_if value="event.param2.isclass.defensible">
+            <set_value name="$object" exact="event.param2"/>
+          </do_if>
+          <do_else>
+            <set_value name="$object" exact="event.param2.defensible"/>
+            <set_value name="$component" exact="event.param2"/>
+          </do_else>
+          <set_value name="$BaseObject" exact="event.param2"/>
+          <set_value name="$KillMethod" exact="event.param3"/>
+          <include_actions ref="SendToAttackResponse"/>
+        </do_if>
+      </actions>
+    </cue>
+
+  </cues>
+</mdscript>

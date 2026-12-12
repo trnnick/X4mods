@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<diff>
+  <add sel="/icons">
+    <!-- Equipment menu images: the UI looks up "upgrade_<macro>". Hybrid versions of the vanilla battery images:
+         Boron/Terran with violet accents and blue veins (Kha'ak), the others with a Xenon-style barrel. -->
+    <icon name="upgrade_weapon_atf_xl_battleship_khb_mk1_macro" texture="extensions\tyran_khaak_hybrid_batteries\assets\textures\ui\upgrades\weapon_atf_xl_battleship_khb_mk1_macro.dds" height="256" width="256"></icon>
+    <icon name="upgrade_weapon_bor_l_beam_khb_mk1_macro" texture="extensions\tyran_khaak_hybrid_batteries\assets\textures\ui\upgrades\weapon_bor_l_beam_khb_mk1_macro.dds" height="256" width="256"></icon>
+    <icon name="upgrade_weapon_arg_l_destroyer_khb_mk1_macro" texture="extensions\tyran_khaak_hybrid_batteries\assets\textures\ui\upgrades\weapon_arg_l_destroyer_khb_mk1_macro.dds" height="256" width="256"></icon>
+    <icon name="upgrade_weapon_par_l_destroyer_khb_mk1_macro" texture="extensions\tyran_khaak_hybrid_batteries\assets\textures\ui\upgrades\weapon_par_l_destroyer_khb_mk1_macro.dds" height="256" width="256"></icon>
+    <icon name="upgrade_weapon_spl_l_destroyer_khb_mk1_macro" texture="extensions\tyran_khaak_hybrid_batteries\assets\textures\ui\upgrades\weapon_spl_l_destroyer_khb_mk1_macro.dds" height="256" width="256"></icon>
+    <icon name="upgrade_weapon_tel_l_destroyer_khb_mk1_macro" texture="extensions\tyran_khaak_hybrid_batteries\assets\textures\ui\upgrades\weapon_tel_l_destroyer_khb_mk1_macro.dds" height="256" width="256"></icon>
+  </add>
+</diff>

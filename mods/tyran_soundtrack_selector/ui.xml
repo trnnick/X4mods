@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<addon name="tyran_soundtrack_selector" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../ui/core/addon.xsd">
+  <environment type="menus">
+    <!-- Track lengths first (written by generate_track_durations.ps1), then the map panel. -->
+    <file name="ui/tyran_ss_durations.lua" />
+    <file name="ui/tyran_soundtrack_selector_map.lua" />
+    <dependency name="kuertee_ui_extensions" />
+  </environment>
+</addon>

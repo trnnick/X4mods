@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<macros>
+  <!-- Vanilla argon destroyer main battery model and slot, with Xenon hybrid bullet. -->
+  <macro name="weapon_arg_l_destroyer_khb_mk1_macro" class="weapon">
+    <component ref="weapon_arg_l_destroyer_01_mk1" />
+    <properties>
+      <identification name="{72400,21}" makerrace="argon" description="{72400,22}" mk="1" />
+      <bullet class="bullet_khb_arg_l_xen_mk1_macro" />
+      <heat overheat="10000" cooldelay="2.7" overheatcooldelay="2" coolrate="1160" reenable="8000" />
+      <rotationspeed max="20" />
+      <rotationacceleration max="30" />
+      <hull max="10000" />
+      <sounds>
+        <ammoreloadstarted ref="main_battery_reload_01_start" />
+        <ammoreloadfinished ref="main_battery_reload_01_finish" timeoffset="-1" />
+      </sounds>
+    </properties>
+  </macro>
+</macros>

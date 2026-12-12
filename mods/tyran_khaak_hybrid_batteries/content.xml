@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<content id="khaak_hybrid_batteries"
+         name="Kha'ak Hybrid Main Batteries"
+         author="tyran_nick"
+         version="100"
+         date="2026-12-08"
+         save="false"
+         enabled="1">
+
+  <text language=""
+        description="Kha'ak Hybrid Main Batteries&#13;&#10;
+by tyran_nick&#13;&#10;
+&#13;&#10;
+Adds six new main batteries that combine Kha'ak or Xenon technology with Terran, Boron, Argon, Paranid, Split and Teladi capital ship guns. The vanilla weapons are unchanged: the new batteries are extra choices for the same slot.&#13;&#10;
+&#13;&#10;
+ATF XL Kha'ak Hybrid Battery&#13;&#10;
+- Charges for 5.5 s, then fires a 4 s violet beam at 72,600 damage per second (shields and hull). Range 14 km, recharge 7.3 s.&#13;&#10;
+- Unlike the vanilla Asgard beam, it does not overheat mid-shot.&#13;&#10;
+&#13;&#10;
+BOR Ray Kha'ak Hybrid Projector&#13;&#10;
+- Charges for 4 s, then fires a 4 s violet beam at 19,800 damage per second (shields and hull). Range 12 km, recharge 7.3 s.&#13;&#10;
+- Much stronger and longer-ranged than the vanilla Ray Ion Projector, but without its travel drive disruption.&#13;&#10;
+&#13;&#10;
+Both use the Ravager's violet beam look and sounds.&#13;&#10;
+&#13;&#10;
+Xenon hybrids (Xenon turret look and sounds, about 3 to 3.5 times the vanilla damage per second, +10% range)&#13;&#10;
+- ARG Behemoth Xenon Hybrid Battery: 3,500 damage per shot, 1.2 shots/s, less heat, 9.9 km.&#13;&#10;
+- PAR Odysseus Xenon Hybrid Battery: 12,150 damage per shot, one shot every 2.32 s, less heat and faster cooling, 13 km.&#13;&#10;
+- SPL Rattlesnake Xenon Hybrid Battery: 2,415 damage per shot, 4 shots/s, less heat, 7.5 km.&#13;&#10;
+- TEL Phoenix Xenon Hybrid Battery: 4,000 hull / 1,715 shield damage per shot, 3.2 shots/s, faster magazine reload, less heat, 9.6 km. Shots no longer stick to the target.&#13;&#10;
+&#13;&#10;
+How to unlock&#13;&#10;
+1. Resolve the Xenon/Kha'ak endgame crisis at least once in your save (also works if you resolved it before installing the mod).&#13;&#10;
+2. Own the vanilla main battery blueprint for that ship: ATF XL Main Battery (Asgard), BOR Ray Ion Projector (Ray), or the Behemoth, Odysseus, Rattlesnake or Phoenix Main Battery.&#13;&#10;
+3. A matching research then appears at your HQ, and Boso Ta sends you a message.&#13;&#10;
+4. Finishing it gives you the blueprint. Build the battery at your own equipment dock. No NPC faction sells or uses these weapons.&#13;&#10;
+&#13;&#10;
+The Cradle of Humanity (Asgard), Kingdom End (Ray) and Split Vendetta (Rattlesnake) DLCs are optional. Without one, its battery stays inactive."/>
+
+  <!-- optional: loaded first if present, not required -->
+  <dependency id="ego_dlc_terran" optional="true" name="Cradle of Humanity"/>
+  <dependency id="ego_dlc_boron" optional="true" name="Kingdom End"/>
+  <dependency id="ego_dlc_split" optional="true" name="Split Vendetta"/>
+</content>

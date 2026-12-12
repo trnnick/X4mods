@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Fleet Kill Credit - English texts. Note: round brackets are comments in X4 text files and must be escaped as \( \) -->
+<language id="44">
+  <page id="170064" title="Fleet Kill Credit" descr="Fleet Kill Credit options and messages" voice="no">
+    <!-- Options menu section header -->
+    <t id="0">Fleet Kill Credit</t>
+    <!-- Options: name, mouseover -->
+    <t id="1">Credit for fleet kills</t>
+    <t id="2">When ON, kills made by your own ships that you are not flying yourself earn the same rewards as kills you make yourself: reputation and, if you hold the local police licence, a bounty. This includes a ship you are riding in while an NPC pilot flies it.\n\nThe normal rules still apply: the target must be an enemy of the local police or of a nearby protective station. Whether the victim's faction holds the kill against you is set by the Reputation loss option.\n\nDefault: ON</t>
+    <t id="3">Assist credit</t>
+    <t id="4">When ON, your ships earn kill credit for hostile targets that someone else finishes off, provided your ships dealt enough damage first.\n\nDamage is estimated from the firepower of each of your ships that hits the target, sampled at most once per second, because the game does not report actual damage. The credit is given to one of your ships that took part. Whether the victim's faction holds the kill against you is set by the Reputation loss option.\n\nDefault: ON</t>
+    <t id="5">Assist damage threshold</t>
+    <t id="6">How much estimated damage your ships must contribute before an assist counts as a kill.\n\nAt 100% that is roughly the target's shield or hull, whichever is lower, or half its hull if it has no shields. Lower values make assists easier to earn, higher values make them harder.\n\nDefault: 100%</t>
+    <t id="7">Large target multiplier</t>
+    <t id="8">Extra damage required for large ships, extra-large ships and stations, applied on top of the damage threshold. Their turrets and other surface elements soak up a lot of your fire, so they need more damage before an assist counts.\n\nDefault: 150%</t>
+    <t id="9">Turret weighting</t>
+    <t id="10">How much your ships' turret firepower counts toward assist damage, compared with their main guns.\n\nTurrets often miss or shoot at other targets, so by default only a third of their firepower counts. Raise this if you mainly fight with destroyers and carriers.\n\nDefault: 33%</t>
+    <t id="11">Count missiles alongside guns</t>
+    <t id="12">When OFF, missile firepower only counts for ships that have no main guns.\nWhen ON, missile firepower is always added to main gun firepower, which helps missile-heavy ship builds earn assists.\n\nDefault: OFF</t>
+    <t id="13">Track small ships</t>
+    <t id="14">When ON, small ships such as fighters can also earn you assist credit.\nWhen OFF, only medium and larger ships and stations are tracked, which keeps the number of tracked targets low during large fighter battles.\n\nDefault: OFF</t>
+    <t id="15">Require a bounty</t>
+    <t id="16">When ON, only targets with a bounty on them are tracked for assists.\nWhen OFF, assists on targets without a bounty can still earn you reputation with a nearby station.\n\nDefault: ON</t>
+    <t id="17">Assist tracking timeout</t>
+    <t id="18">How long a target stays tracked after the last hit by one of your ships. If it is destroyed after this time has passed, the damage your ships dealt earlier no longer counts.\n\nDefault: 5 min</t>
+    <t id="19">Silent remote payouts</t>
+    <t id="20">When ON, rewards for kills made far away from you are paid straight away and recorded in the logbook, instead of a station or police contact calling you on the comm.\nWhen OFF, every reward arrives through the normal comm call, wherever the kill happened.\n\nDefault: ON</t>
+    <t id="21">Remote distance</t>
+    <t id="22">How far from you a kill in your own sector must be to count as remote for silent payouts. Kills in other sectors always count as remote.\n\nDefault: 80 km</t>
+    <t id="23">Always pay silently</t>
+    <t id="24">When ON, all kill rewards are paid without a comm call, even for kills right next to you.\nOnly has an effect while Silent remote payouts is ON.\n\nDefault: OFF</t>
+    <t id="25">Remote reward notification</t>
+    <t id="26">When ON, a short on-screen notification appears whenever a silent reward is paid, showing which faction paid you and how much.\nWhen OFF, silent rewards only appear in the logbook.\n\nDefault: OFF</t>
+    <t id="27">Log reputation-only rewards</t>
+    <t id="28">The game only writes a logbook entry for rewards that include money. When ON, silent rewards that only improve your reputation are logged as well, so you can see where your standing came from.\n\nDefault: OFF</t>
+    <t id="29">Debug logging</t>
+    <t id="30">When ON, the mod writes its tracking and kill-credit decisions to the game's debug log. Only useful for troubleshooting or bug reports.\nTo see the log, start the game with the launch options -debug scripts -logfile debuglog.txt\n\nDefault: OFF</t>
+    <t id="31">Reputation loss with the victim's faction</t>
+    <t id="32">When ON, kills credited to you by this mod, both fleet kills and assists, also cost you reputation with the destroyed ship's faction, exactly as if you had fired the shot yourself. Destroying an escape pod also angers the faction of its passengers.\nWhen OFF, these kills only earn rewards, and this mod does not change your standing with the victim's faction.\n\nKills made from the ship you are flying always follow the normal game rules.\n\nDefault: OFF</t>
+    <!-- Notifications and logbook -->
+    <t id="100">Fleet kill credit reward</t>
+    <t id="101">%s paid you %s Cr for your fleet's combat support.</t>
+    <t id="102">Your reputation with %s improved for your fleet's combat support.</t>
+  </page>
+</language>

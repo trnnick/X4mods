@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<diff>
+  <add sel="/ships">
+    <!-- PE-only copy of vanilla xenon_frigate_m (which mixes in B). No 'mission' tag so vanilla jobs/missions never pick it. -->
+    <ship id="raider_invasions_xenon_pe" group="raider_invasions_xen_pe">
+      <category tags="[military, medium, frigate]" faction="[xenon]" size="ship_m"/>
+      <pilot>
+        <select faction="xenon" tags="fighterpilot"/>
+      </pilot>
+      <people>
+        <fillpercent exact="0"/>
+      </people>
+      <drop ref="ship_medium_xenon"/>
+    </ship>
+    <!-- Copy of vanilla sca_escort_s with the reweighted raider_invasions_sca_s group.
+         No faction in the category, so vanilla Scale Plate jobs (select by faction) never pick it; the mod creates it by ref. -->
+    <ship id="raider_invasions_sca_escort_s" group="raider_invasions_sca_s">
+      <category tags="[military, escort, light]" size="ship_s"/>
+      <owner exact="scaleplate" overridenpc="true"/>
+      <pilot>
+        <select faction="scaleplate" tags="fighterpilot"/>
+      </pilot>
+      <drop ref="ship_small_pirate"/>
+      <people ref="scaleplate_pirate_crew"/>
+    </ship>
+  </add>
+</diff>

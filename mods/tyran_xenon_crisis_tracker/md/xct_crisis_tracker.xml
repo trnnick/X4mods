@@ -1,0 +1,365 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Xenon Crisis Tracker
+  Reads the state of the Xenon/Kha'ak crisis (md.Crisis_Xenon_Khaak_Combo, started from
+  md.FactionLogic.XenonFactionLogic_KhaakCrisis), predicts the next invasion target and
+  publishes everything to the map tab (ui/xct_crisis_tab.lua) via player.entity.$XCT_Data.
+
+  Data list layout (read by the Lua side):
+    [1] version, [2] phase, [3] target invasion count, [4] history, [5] predictions,
+    [6] prediction state, [7] ended early, [8] next invasion is final, [9] other sectors %,
+    [10] start request state (0 none, 1 pending, 2 failed), [11] active invasions, [12] max concurrent invasions
+  Phases: 0 none, 1 threatened, 2 invasions running, 3 final invasion, 4 CPU ship hunt, 5 resolved
+  History entries: [sector name, start offset from first invasion, status (0 done, 1 running, 2 arriving), is final]
+  Prediction entries: [sector name, percent]; prediction state: 0 n/a, 1 ok, 2 unpredictable
+-->
+<mdscript name="XCT_Crisis_Tracker" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="md.xsd">
+  <cues>
+    <!-- Signalled to start the next invasion; the listener is added to the crisis script by the diff patch -->
+    <cue name="StartNextInvasion" instantiate="true">
+      <conditions>
+        <event_cue_signalled/>
+      </conditions>
+    </cue>
+
+    <cue name="Main" version="1">
+      <actions>
+        <set_value name="$Version" exact="0"/>
+        <set_value name="$LastSig" exact="''"/>
+        <set_value name="$NumSamples" exact="81"/>
+        <set_value name="$MaxPredictions" exact="10"/>
+        <set_value name="$DebugChance" exact="0"/>
+      </actions>
+      <cues>
+
+        <!-- ============ Triggers for updates ============ -->
+
+        <cue name="Ticker" instantiate="true" checkinterval="20s">
+          <conditions>
+            <check_value value="true"/>
+          </conditions>
+          <actions>
+            <signal_cue_instantly cue="Update" param="false"/>
+          </actions>
+        </cue>
+
+        <cue name="OnLoad" instantiate="true">
+          <conditions>
+            <event_game_loaded/>
+          </conditions>
+          <actions>
+            <signal_cue_instantly cue="Update" param="true"/>
+          </actions>
+        </cue>
+
+        <cue name="UI_Refresh" instantiate="true">
+          <conditions>
+            <event_ui_triggered screen="'XCT_Crisis'" control="'refresh'"/>
+          </conditions>
+          <actions>
+            <signal_cue_instantly cue="Update" param="false"/>
+          </actions>
+        </cue>
+
+        <!-- ============ Main update: read crisis state, predict, publish ============ -->
+
+        <cue name="Update" instantiate="true">
+          <conditions>
+            <event_cue_signalled/>
+          </conditions>
+          <actions>
+            <set_value name="$Force" exact="@event.param"/>
+            <set_value name="$C" exact="md.FactionLogic.XenonFactionLogic_KhaakCrisis"/>
+            <set_value name="$Phase" exact="0"/>
+            <set_value name="$Target" exact="0"/>
+            <set_value name="$Hist" exact="[]"/>
+            <set_value name="$Pred" exact="[]"/>
+            <set_value name="$PredState" exact="0"/>
+            <set_value name="$OtherPct" exact="0"/>
+            <set_value name="$NextIsFinal" exact="0"/>
+            <set_value name="$Early" exact="0"/>
+            <set_value name="$Running" exact="0"/>
+            <set_value name="$MaxConc" exact="0"/>
+            <set_value name="$StartState" exact="0"/>
+            <set_value name="$Sig" exact="''"/>
+
+            <do_if value="$C.exists and $C.state != cuestate.cancelled">
+              <do_if value="$C.$InvasionHistory?">
+                <!-- The crisis has been triggered at least once -->
+                <set_value name="$Target" exact="$C.$TargetInvasionCount"/>
+                <set_value name="$Phase" exact="2"/>
+                <do_if value="@$C.$EndInvasionEntry">
+                  <do_if value="$C.$EndInvasionEntry.$cue?">
+                    <set_value name="$Phase" exact="3"/>
+                  </do_if>
+                  <do_elseif value="$C.$RestartOfferTime? and $C.$RestartOfferTime gt $C.$EndInvasionEntry.$starttime">
+                    <!-- RestartOfferTime is set 120h after the crisis is resolved; an older value predates this crisis -->
+                    <set_value name="$Phase" exact="5"/>
+                  </do_elseif>
+                  <do_else>
+                    <set_value name="$Phase" exact="4"/>
+                  </do_else>
+                </do_if>
+
+                <!-- Forget an early-end request that belonged to an earlier crisis -->
+                <do_if value="$EarlyEnd? and $EarlyEnd.$triggercount != @$C.$CrisisTriggerCount">
+                  <remove_value name="$EarlyEnd"/>
+                </do_if>
+                <do_if value="$EarlyEnd?">
+                  <set_value name="$Early" exact="1"/>
+                </do_if>
+                <set_value name="$MaxConc" exact="@$C.$MaxConcurrentInvasions"/>
+
+                <!-- Outcome of a "start next invasion" request -->
+                <do_if value="$StartReq?">
+                  <do_if value="$C.$InvasionHistory.count gt $StartReq.$count">
+                    <remove_value name="$StartReq"/>
+                  </do_if>
+                  <do_elseif value="player.age gt $StartReq.$time + 10s">
+                    <set_value name="$StartFailTime" exact="player.age"/>
+                    <debug_text text="'XCT: start request had no effect (the crisis hook may be missing in this save)'" filter="general"/>
+                    <remove_value name="$StartReq"/>
+                  </do_elseif>
+                  <do_else>
+                    <set_value name="$StartState" exact="1"/>
+                  </do_else>
+                </do_if>
+                <do_if value="$StartState == 0 and $StartFailTime? and player.age lt $StartFailTime + 2min">
+                  <set_value name="$StartState" exact="2"/>
+                </do_if>
+
+                <!-- History -->
+                <set_value name="$T0" exact="0s"/>
+                <do_if value="$C.$InvasionHistory.count gt 0">
+                  <set_value name="$T0" exact="$C.$InvasionHistory.{1}.$starttime"/>
+                </do_if>
+                <do_for_each name="$E" in="$C.$InvasionHistory">
+                  <set_value name="$Status" exact="0"/>
+                  <do_if value="@$E.$cue.exists">
+                    <set_value name="$Running" operation="add" exact="1"/>
+                    <set_value name="$Status" exact="1"/>
+                    <do_if value="$E.$starttime gt player.age">
+                      <set_value name="$Status" exact="2"/>
+                    </do_if>
+                  </do_if>
+                  <set_value name="$IsFinal" exact="0"/>
+                  <do_if value="@$E.$wasend">
+                    <set_value name="$IsFinal" exact="1"/>
+                  </do_if>
+                  <set_value name="$Name" exact="'?'"/>
+                  <do_if value="@$E.$sector.exists">
+                    <set_value name="$Name" exact="$E.$sector.knownname"/>
+                  </do_if>
+                  <append_to_list name="$Hist" exact="[$Name, $E.$starttime - $T0, $Status, $IsFinal]"/>
+                  <set_value name="$Sig" exact="$Sig + $Name + $Status + ';'"/>
+                </do_for_each>
+
+                <do_if value="$Phase == 2">
+                  <do_if value="$C.$InvasionHistory.count + 1 ge $Target">
+                    <set_value name="$NextIsFinal" exact="1"/>
+                  </do_if>
+
+                  <!-- Prediction: replicate SelectInvasionSector's first pass over the whole 0.5-0.9 factor range -->
+                  <set_value name="$Excl" exact="[]"/>
+                  <do_if value="md.$XenonCrisisIgnoredSectors?">
+                    <set_value name="$Excl" exact="md.$XenonCrisisIgnoredSectors.list"/>
+                  </do_if>
+                  <do_if value="$C.$InvadedSectors?">
+                    <append_list_elements name="$Excl" other="$C.$InvadedSectors"/>
+                  </do_if>
+                  <set_value name="$Counts" exact="table[]"/>
+                  <set_value name="$Hits" exact="0"/>
+                  <do_all exact="$NumSamples" counter="$i">
+                    <run_actions ref="md.Player_Evaluator.GetSectorAtPlottedValueFactor" result="$Pick">
+                      <param name="Factor" value="0.5f + 0.4f * ($i - 1) / ($NumSamples - 1)"/>
+                      <param name="IgnoreList" value="$Excl"/>
+                      <param name="AllowFallback" value="true"/>
+                    </run_actions>
+                    <do_if value="$Pick">
+                      <set_value name="$Hits" operation="add" exact="1"/>
+                      <do_if value="$Counts.{$Pick}?">
+                        <set_value name="$Counts.{$Pick}" operation="add" exact="1"/>
+                      </do_if>
+                      <do_else>
+                        <set_value name="$Counts.{$Pick}" exact="1"/>
+                      </do_else>
+                    </do_if>
+                  </do_all>
+
+                  <do_if value="$Hits == 0">
+                    <!-- No un-invaded sector with player property: the game falls back to an engine search -->
+                    <set_value name="$PredState" exact="2"/>
+                  </do_if>
+                  <do_else>
+                    <set_value name="$PredState" exact="1"/>
+                    <set_value name="$Shown" exact="0"/>
+                    <do_for_each name="$S" in="$Counts.keys.sorted" reverse="true">
+                      <do_if value="$Pred.count lt $MaxPredictions">
+                        <set_value name="$Pct" exact="$Counts.{$S} * 100.0f / $Hits"/>
+                        <append_to_list name="$Pred" exact="[$S.knownname, $Pct]"/>
+                        <set_value name="$Shown" operation="add" exact="$Counts.{$S}"/>
+                        <set_value name="$Sig" exact="$Sig + $S.knownname + ':' + $Counts.{$S} + ','"/>
+                      </do_if>
+                    </do_for_each>
+                    <set_value name="$OtherPct" exact="($Hits - $Shown) * 100.0f / $Hits"/>
+                  </do_else>
+                </do_if>
+              </do_if>
+              <do_elseif value="$C.hasmission">
+                <!-- Threat issued, crisis not triggered yet -->
+                <set_value name="$Phase" exact="1"/>
+              </do_elseif>
+            </do_if>
+
+            <set_value name="$Sig" exact="'' + $Phase + '|' + $Target + '|' + $NextIsFinal + '|' + $Early + '|' + $PredState + '|' + $StartState + '|' + $MaxConc + '|' + $Sig"/>
+            <do_if value="$Force or $Sig != $LastSig">
+              <set_value name="$LastSig" exact="$Sig"/>
+              <set_value name="$Version" operation="add" exact="1"/>
+              <set_value name="player.entity.$XCT_Data" exact="[$Version, $Phase, $Target, $Hist, $Pred, $PredState, $Early, $NextIsFinal, $OtherPct, $StartState, $Running, $MaxConc]"/>
+              <raise_lua_event name="'XCT_Crisis.updated'" param="$Version"/>
+              <debug_text text="'XCT: published v' + $Version + ' phase ' + $Phase + ' history ' + $Hist.count + ' predictions ' + $Pred.count" chance="$DebugChance"/>
+            </do_if>
+          </actions>
+        </cue>
+
+        <!-- ============ Start the next invasion now ============ -->
+
+        <cue name="UI_StartNext" instantiate="true">
+          <conditions>
+            <event_ui_triggered screen="'XCT_Crisis'" control="'start_next'"/>
+          </conditions>
+          <actions>
+            <set_value name="$C" exact="md.FactionLogic.XenonFactionLogic_KhaakCrisis"/>
+            <do_if value="$C.exists and $C.$InvasionHistory? and not @$C.$EndInvasionEntry and not $StartReq?">
+              <set_value name="$StartReq" exact="table[$count = $C.$InvasionHistory.count, $time = player.age]"/>
+              <do_if value="$StartFailTime?">
+                <remove_value name="$StartFailTime"/>
+              </do_if>
+              <signal_cue_instantly cue="StartNextInvasion"/>
+              <debug_text text="'XCT: requested an immediate invasion (history count ' + $StartReq.$count + ')'" filter="general"/>
+            </do_if>
+            <signal_cue_instantly cue="Update" param="true"/>
+          </actions>
+          <cues>
+            <cue name="UI_StartNext_Check">
+              <delay exact="12s"/>
+              <actions>
+                <signal_cue_instantly cue="Update" param="true"/>
+              </actions>
+            </cue>
+          </cues>
+        </cue>
+
+        <!-- ============ End the crisis with the next invasion ============ -->
+
+        <cue name="UI_EndNext" instantiate="true">
+          <conditions>
+            <event_ui_triggered screen="'XCT_Crisis'" control="'end_next'"/>
+          </conditions>
+          <actions>
+            <set_value name="$C" exact="md.FactionLogic.XenonFactionLogic_KhaakCrisis"/>
+            <do_if value="$C.exists and $C.$InvasionHistory? and not @$C.$EndInvasionEntry and $C.$InvasionHistory.count + 1 lt $C.$TargetInvasionCount">
+              <set_value name="$EarlyEnd" exact="table[
+                         $triggercount = @$C.$CrisisTriggerCount,
+                         $origtarget = $C.$TargetInvasionCount,
+                         $finalindex = $C.$InvasionHistory.count + 1,
+                         $time = player.age,
+                         $takeover = false,
+                         $lastemail = 0,
+                         $done = false]"/>
+              <!-- SelectInvasionSector flags an invasion as final when history.count + 1 ge TargetInvasionCount -->
+              <set_value name="$C.$TargetInvasionCount" exact="1.0f * ($C.$InvasionHistory.count + 1)"/>
+
+              <!-- Boso's progress messages are only sent during the first crisis. Take them over so none are skipped. -->
+              <do_if value="not $C.$MasterHistoryList? or $C.$MasterHistoryList.count == 0">
+                <set_value name="$EarlyEnd.$takeover" exact="true"/>
+                <do_if value="@$C.$LastUpdateEmailID">
+                  <set_value name="$EarlyEnd.$lastemail" exact="$C.$LastUpdateEmailID"/>
+                </do_if>
+                <!-- Block the vanilla messages; the remaining ones are sent in order when the final invasion ends -->
+                <set_value name="$C.$LastUpdateEmailID" exact="1503"/>
+              </do_if>
+              <debug_text text="'XCT: crisis will end with invasion ' + $EarlyEnd.$finalindex + ' (was ' + $EarlyEnd.$origtarget + '), message takeover ' + $EarlyEnd.$takeover + ' last message ' + $EarlyEnd.$lastemail" filter="general"/>
+            </do_if>
+            <do_else>
+              <debug_text text="'XCT: end request ignored, the next invasion is already final or no crisis is running'" filter="general"/>
+            </do_else>
+            <signal_cue_instantly cue="Update" param="true"/>
+          </actions>
+        </cue>
+
+        <!-- When the final invasion concludes, send any of Boso's progress messages that were not sent -->
+        <cue name="EarlyEnd_Watch" checkinterval="3s">
+          <conditions>
+            <check_value value="$EarlyEnd? and $EarlyEnd.$takeover and not $EarlyEnd.$done"/>
+            <check_value value="@md.FactionLogic.XenonFactionLogic_KhaakCrisis.$EndInvasionEntry"/>
+            <check_value value="not md.FactionLogic.XenonFactionLogic_KhaakCrisis.$EndInvasionEntry.$cue?"/>
+          </conditions>
+          <actions>
+            <set_value name="$EarlyEnd.$done" exact="true"/>
+            <set_value name="$PendingEmails" exact="[]"/>
+            <do_if value="$EarlyEnd.$lastemail lt 1501">
+              <append_to_list name="$PendingEmails" exact="1501"/>
+            </do_if>
+            <do_if value="$EarlyEnd.$lastemail lt 1502">
+              <append_to_list name="$PendingEmails" exact="1502"/>
+            </do_if>
+            <do_if value="$EarlyEnd.$lastemail lt 1503">
+              <append_to_list name="$PendingEmails" exact="1503"/>
+            </do_if>
+            <debug_text text="'XCT: final invasion concluded, sending ' + $PendingEmails.count + ' progress message(s)'" filter="general"/>
+          </actions>
+          <cues>
+            <cue name="EarlyEnd_SendNext">
+              <delay exact="5s"/>
+              <actions>
+                <set_value name="$C" exact="md.FactionLogic.XenonFactionLogic_KhaakCrisis"/>
+                <do_if value="$PendingEmails.count gt 0">
+                  <set_value name="$MailID" exact="$PendingEmails.{1}"/>
+                  <remove_value name="$PendingEmails.{1}"/>
+                  <do_if value="$MailID == 1501">
+                    <write_incoming_message title="{30236,1601}" text="{30236,1501} + '\n\n' + {30236,1511}" source="$C.$BosoTa" highpriority="true"/>
+                  </do_if>
+                  <do_elseif value="$MailID == 1502">
+                    <write_incoming_message title="{30236,1601} + ' ' + {30236,1602}" text="{30236,1502} + '\n\n' + {30236,1510}" source="$C.$BosoTa" highpriority="true"/>
+                  </do_elseif>
+                  <do_elseif value="$MailID == 1503">
+                    <write_incoming_message title="{30236,1601} + ' ' + {30236,1603}" text="{30236,1503}" source="$C.$BosoTa" highpriority="true"/>
+                  </do_elseif>
+                  <set_value name="$C.$LastUpdateEmailID" exact="$MailID"/>
+                </do_if>
+                <do_if value="$PendingEmails.count gt 0">
+                  <reset_cue cue="this"/>
+                </do_if>
+                <do_else>
+                  <set_value name="$C.$LastUpdateEmailID" exact="1503"/>
+                  <reset_cue cue="EarlyEnd_Watch"/>
+                </do_else>
+              </actions>
+            </cue>
+          </cues>
+        </cue>
+
+        <!-- ============ Clean removal when deactivated through UIX ============ -->
+
+        <cue name="OnDeactivate" instantiate="true">
+          <conditions>
+            <event_ui_triggered screen="'OptionsMenu'" control="'uix_deactivate_mod'"/>
+            <check_value value="event.param3 == 'xenon_crisis_tracker'"/>
+          </conditions>
+          <actions>
+            <set_value name="$C" exact="md.FactionLogic.XenonFactionLogic_KhaakCrisis"/>
+            <!-- Hand Boso's progress messages back to the game if the final invasion has not ended yet -->
+            <do_if value="$EarlyEnd? and $EarlyEnd.$takeover and not $EarlyEnd.$done and $C.exists">
+              <set_value name="$C.$LastUpdateEmailID" exact="$EarlyEnd.$lastemail"/>
+              <set_value name="$EarlyEnd.$takeover" exact="false"/>
+            </do_if>
+            <remove_value name="player.entity.$XCT_Data"/>
+            <raise_lua_event name="'XCT_Crisis.updated'" param="0"/>
+          </actions>
+        </cue>
+
+      </cues>
+    </cue>
+  </cues>
+</mdscript>

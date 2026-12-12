@@ -1,0 +1,195 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Right-click menu entry "Attack at Standoff" using SirNukes' Mod Support APIs
+  (Interact_Menu_API). Requires the extension sn_mod_support_apis.
+
+  Uses SirNukes' Interact_Menu_API (names checked against its interact_menu_api.xml):
+  Get_Actions / Add_Action, menu params $object and $selectedplayerships, section
+  'selected_orders'.
+-->
+<mdscript name="StandoffAttackMenu" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="md.xsd">
+  <cues>
+
+    <!-- Called each time a right-click menu opens: decide whether to offer the action -->
+    <cue name="Get_Actions" instantiate="true">
+      <conditions>
+        <event_cue_signalled cue="md.Interact_Menu_API.Get_Actions"/>
+      </conditions>
+      <actions>
+        <set_value name="$args" exact="event.param"/>
+        <set_value name="$target" exact="null"/>
+        <set_value name="$selected" exact="[]"/>
+        <do_if value="$args.$object?">
+          <set_value name="$target" exact="$args.$object"/>
+        </do_if>
+        <do_if value="$args.$selectedplayerships?">
+          <set_value name="$selected" exact="$args.$selectedplayerships"/>
+        </do_if>
+        <!-- The key can be present without a usable list (e.g. menu opened on an own ship) -->
+        <do_if value="not @$selected.count">
+          <set_value name="$selected" exact="[]"/>
+        </do_if>
+
+        <!-- Valid target: an existing station not owned by the player (stations only;
+             moving targets are left to the vanilla Attack order) -->
+        <do_if value="$target and $target.exists and $target.isclass.station and $target.owner != faction.player">
+          <!-- At least one selected capital ship -->
+          <set_value name="$hascapital" exact="false"/>
+          <do_all exact="$selected.count" counter="$i">
+            <do_if value="$selected.{$i}.isclass.ship_l or $selected.{$i}.isclass.ship_xl">
+              <set_value name="$hascapital" exact="true"/>
+              <break/>
+            </do_if>
+          </do_all>
+
+          <do_if value="$hascapital">
+            <signal_cue_instantly cue="md.Interact_Menu_API.Add_Action" param="table[
+              $id        = 'standoff_attack',
+              $icon      = 'order_attackstandoff',
+              $text      = {90417,1},
+              $mouseover = {90417,3},
+              $section   = 'selected_orders',
+              $callback  = Standoff_Callback
+            ]"/>
+          </do_if>
+        </do_if>
+      </actions>
+    </cue>
+
+    <!-- Called when the player clicks the entry -->
+    <!-- Right-click "Attack at Standoff". Queued the way vanilla's interact menu queues its own
+         orders (menu_interactmenu.lua, menu.orderAttack): if "clear other orders" applies,
+         remove other orders first (only priority orders when in priority mode), then create
+         the order, as a priority order in priority mode. Whether clear/priority apply depends
+         on the game option and modifier keys, which only the UI can read, so the callback asks
+         ui/standoff_queue.lua and acts on its answer (On_Queue_Mode). -->
+    <cue name="Standoff_Callback" instantiate="true">
+      <conditions>
+        <event_cue_signalled/>
+      </conditions>
+      <actions>
+        <set_value name="$args" exact="event.param"/>
+        <set_value name="$target" exact="$args.$object"/>
+        <set_value name="$selected" exact="[]"/>
+        <do_if value="$args.$selectedplayerships?">
+          <set_value name="$selected" exact="$args.$selectedplayerships"/>
+        </do_if>
+        <!-- The key can be present without a usable list (e.g. menu opened on an own ship) -->
+        <do_if value="not @$selected.count">
+          <set_value name="$selected" exact="[]"/>
+        </do_if>
+
+        <!-- Capital ships only (S/M untouched). Skip ships whose commander is also selected:
+             the commander's order brings its attack-assignment subordinates along. -->
+        <set_value name="$ships" exact="[]"/>
+        <do_if value="$target and $target.exists">
+          <do_all exact="$selected.count" counter="$i">
+            <set_value name="$ship" exact="$selected.{$i}"/>
+            <do_if value="($ship.isclass.ship_l or $ship.isclass.ship_xl) and not ($ship.commander and $selected.indexof.{$ship.commander})">
+              <append_to_list name="$ships" exact="$ship"/>
+            </do_if>
+          </do_all>
+        </do_if>
+
+        <do_if value="$ships.count">
+          <set_value name="global.$StandoffPending" exact="table[$ships = $ships, $target = $target, $request = player.age]"/>
+          <raise_lua_event name="'StandoffAttack.QueryQueueMode'" param="player.age"/>
+          <signal_cue_instantly cue="Queue_Mode_Fallback" param="player.age"/>
+        </do_if>
+      </actions>
+    </cue>
+
+    <!-- Answer from ui/standoff_queue.lua -->
+    <cue name="On_Queue_Mode" instantiate="true">
+      <conditions>
+        <event_ui_triggered screen="'StandoffAttack'" control="'QueueMode'"/>
+      </conditions>
+      <actions>
+        <do_if value="@global.$StandoffPending">
+          <set_value name="$clear" exact="@event.param3.$clear == 1"/>
+          <set_value name="$priority" exact="@event.param3.$priority == 1"/>
+          <include_actions ref="Issue_Standoff_Orders"/>
+        </do_if>
+      </actions>
+    </cue>
+
+    <!-- If the UI doesn't answer (e.g. the Lua file isn't loaded), issue the order anyway with
+         the usual default: clear the queue, no priority. -->
+    <cue name="Queue_Mode_Fallback" instantiate="true">
+      <conditions>
+        <event_cue_signalled/>
+      </conditions>
+      <delay exact="1s"/>
+      <actions>
+        <do_if value="@global.$StandoffPending.$request == event.param">
+          <debug_text text="'[Standoff] no queue-mode answer from the UI; using defaults (clear queue, no priority)'" filter="error"/>
+          <debug_to_file name="'standoff.log'" directory="'standoff'" output="false" text="'[%1] ERROR [Standoff] no queue-mode answer from the UI; using defaults (clear queue, no priority)'.[player.age]"/>
+          <set_value name="$clear" exact="true"/>
+          <set_value name="$priority" exact="false"/>
+          <include_actions ref="Issue_Standoff_Orders"/>
+        </do_if>
+      </actions>
+    </cue>
+
+    <library name="Issue_Standoff_Orders">
+      <actions>
+        <set_value name="$pending" exact="global.$StandoffPending"/>
+        <remove_value name="global.$StandoffPending"/>
+        <do_all exact="$pending.$ships.count" counter="$i">
+          <set_value name="$ship" exact="$pending.$ships.{$i}"/>
+          <do_if value="$ship.isoperational and @$pending.$target.canbeattacked">
+            <do_if value="$clear">
+              <do_if value="$priority">
+                <!-- vanilla RemoveAllOrders2(ship, onlytrade=false, onlypriority=true) -->
+                <set_value name="$prio" exact="[]"/>
+                <do_all exact="$ship.orders.count" counter="$o">
+                  <do_if value="$ship.orders.{$o}.haspriority">
+                    <append_to_list name="$prio" exact="$ship.orders.{$o}"/>
+                  </do_if>
+                </do_all>
+                <do_all exact="$prio.count" counter="$o">
+                  <cancel_order order="$prio.{$o}"/>
+                </do_all>
+              </do_if>
+              <do_else>
+                <cancel_all_orders object="$ship"/>
+              </do_else>
+            </do_if>
+            <create_order id="'AttackStandoff'" object="$ship" priority="$priority">
+              <param name="target" value="$pending.$target"/>
+              <!-- 0: follow the options-menu range fraction live, also for the fleet -->
+              <param name="rangefraction" value="0"/>
+            </create_order>
+          </do_if>
+        </do_all>
+        <do_if value="@player.entity.$StandoffSettings.$debug ge 1">
+          <debug_to_file name="'standoff.log'" directory="'standoff'" output="not @player.entity.$StandoffSettings.$debugfileonly" text="'[' + player.age + '] ' + '[Standoff] right-click order to %1 ships: clear %2, priority %3'.[$pending.$ships.count, $clear, $priority]"/>
+        </do_if>
+      </actions>
+    </library>
+
+    <!-- Release main-battery locks when the player takes control of a ship running the order.
+         The defence officer fires main batteries with shoot_at fixedtarget="true" ("prevent
+         target from being overridden"). When the player takes control it stops issuing
+         shoot_at but never stops the existing one, and the order's script doesn't run while the
+         player flies, so the lock would survive. event_player_started_control fires once, with
+         the controlled ship as param; stop_shooting (a common action, valid in MD) defaults to
+         main weapons only, so turrets keep working. -->
+    <cue name="Release_On_Player_Control" instantiate="true">
+      <conditions>
+        <event_player_started_control/>
+        <!-- The flag lives on the ship's assigned pilot entity (ships can't hold variables);
+             assignedpilot, not pilot, because the player is now the one piloting. -->
+        <check_value value="@event.param.assignedpilot.$StandoffActive"/>
+      </conditions>
+      <actions>
+        <stop_shooting object="event.param"/>
+        <stop_shooting object="event.param" missiles="true"/>
+        <do_if value="@player.entity.$StandoffSettings.$debug ge 1">
+          <debug_to_file name="'standoff.log'" directory="'standoff'" output="not @player.entity.$StandoffSettings.$debugfileonly" text="'[' + player.age + '] ' + '[Standoff] player took control of %1 (%2): main-battery lock released'.[event.param.knownname, event.param.idcode]"/>
+        </do_if>
+      </actions>
+    </cue>
+
+  </cues>
+</mdscript>

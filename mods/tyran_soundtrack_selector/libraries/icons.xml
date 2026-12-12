@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Same format as the DLCs' own icons.xml: entries are merged into the game's icon list. -->
+<!-- If the sidebar icon ever shows up blank, delete this file: the mod then uses a vanilla icon. -->
+<icons>
+  <icon name="tyran_ss_icon" texture="extensions\tyran_soundtrack_selector\assets\tyran_ss_icon.dds" height="64" width="64"></icon>
+</icons>

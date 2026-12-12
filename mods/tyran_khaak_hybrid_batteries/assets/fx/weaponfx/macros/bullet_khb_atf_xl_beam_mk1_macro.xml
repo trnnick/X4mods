@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<macros>
+  <!-- Asgard Kha'ak Hybrid beam.
+       From Ravager: damage +10% (66000 -> 72600), lifetime 4, chargetime 5.5 + charge behaviour, speed 30000, heat 2490, effects, sounds.
+       Vanilla Asgard kept: range 14000, reload 7.3, angle 0.5, icon. -->
+  <macro name="bullet_khb_atf_xl_beam_mk1_macro" class="bullet">
+    <component ref="bullet_khb_atf_xl_beam_mk1" />
+    <properties>
+      <bullet speed="30000" lifetime="4" range="14000" amount="1" barrelamount="1" icon="weapon_beam_mk1" angle="0.5" maxhits="1" ricochet="0" restitution="1" scale="1" attach="1" chargetime="5.5" heatwhilecharging="0" firewhenfullcharge="1" forcecooldownaftershot="1" />
+      <heat value="2490" />
+      <reload time="7.3" />
+      <damage value="72600" shielddisruption="10" repair="0" />
+      <effects>
+        <bigobjectimpact inside="khb_impact_atf" ref="khb_impact_atf" />
+        <impact inside="khb_impact_atf" ref="khb_impact_atf" />
+        <launch ref="khb_muzzle_atf" />
+      </effects>
+      <sounds>
+        <firing ref="weapon_kha_l_beam_01_mk1_loop" />
+      </sounds>
+      <weapon system="weapon_standard" />
+    </properties>
+  </macro>
+</macros>

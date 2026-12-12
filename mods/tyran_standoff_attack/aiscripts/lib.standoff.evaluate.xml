@@ -1,0 +1,165 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  lib.standoff.evaluate
+  =====================
+  Is a spot suitable for attacking? Evaluates the ship's current position ($point = null) or a
+  simulated spot ($point, in $space), in three tests:
+    1. Safety : outside every shell (live standoff and wreck clearance), -$tolerance allowed.
+    2. Reach  : live modules within $reachfrac of a main battery's firing range.
+                Current spot: real weapon-to-module distance (bboxdistanceto).
+                Simulated spot: the real distance now, adjusted by the change in distance to the module's centre.
+    3. Target : current aim first, then the $cap nearest reachable modules; the first one with
+                line of sight is the aim. Sight is cast from the ship (hull excluded, so it does
+                not depend on which way the ship points - zero-gimbal assumption); for a simulated
+                spot, from that spot via objectoffset (the spot converted into the ship's frame).
+  Returns table[$fit, $reason ('fit'|'inside'|'outofreach'|'notarget'), $aim, $minslack,
+                $reachcount, $checked].
+-->
+<aiscript name="lib.standoff.evaluate" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="aiscripts.xsd" version="4">
+  <params>
+    <param name="ship"/>
+    <param name="target"/>
+    <param name="space"/>
+    <param name="geom"/>
+    <param name="point" default="null"/>
+    <param name="curaim" default="null"/>
+    <param name="cap" default="10"/>
+    <param name="reachall" default="false" comment="Reach with all weapons (range basis longest/shortest) instead of the main batteries"/>
+    <param name="reachfrac" default="0.95"/>
+    <param name="tolerance" default="50"/>
+    <param name="simsight" default="true" comment="Trust sight rays from simulated spots (objectoffset); else sight is 'unknown' there"/>
+    <param name="dbg" default="0"/>
+    <param name="who" default="''"/>
+  </params>
+  <attention min="unknown">
+    <actions>
+      <set_value name="$C" exact="$geom.$centres"/>
+      <set_value name="$simulated" exact="$point != null"/>
+      <create_position name="$S0" object="$ship" space="$space"/>
+      <do_if value="$simulated">
+        <set_value name="$Q" exact="$point"/>
+      </do_if>
+      <do_else>
+        <create_position name="$Q" object="$ship" space="$space"/>
+      </do_else>
+
+      <!-- 1. Safety -->
+      <set_value name="$minslack" exact="null"/>
+      <do_all exact="$C.count" counter="$i">
+        <set_value name="$dx" exact="$Q.x - $C.{$i}.x"/>
+        <set_value name="$dy" exact="$Q.y - $C.{$i}.y"/>
+        <set_value name="$dz" exact="$Q.z - $C.{$i}.z"/>
+        <set_value name="$slack" exact="sqrt($dx * $dx + $dy * $dy + $dz * $dz) - $geom.$req.{$i}"/>
+        <do_if value="$minslack == null or $slack lt $minslack">
+          <set_value name="$minslack" exact="$slack"/>
+        </do_if>
+      </do_all>
+      <do_if value="$minslack lt (0 - $tolerance)">
+        <return value="table[$fit = false, $reason = 'inside', $aim = null, $minslack = $minslack, $reachcount = 0, $checked = 0]"/>
+      </do_if>
+
+      <!-- 2. Reach. Main batteries (non-turret weapons); all weapons if the ship has none. -->
+      <set_value name="$allweps" exact="$ship.weapons.operational.list"/>
+      <set_value name="$weps" exact="[]"/>
+      <do_all exact="$allweps.count" counter="$w">
+        <do_if value="not $allweps.{$w}.isclass.turret">
+          <append_to_list name="$weps" exact="$allweps.{$w}"/>
+        </do_if>
+      </do_all>
+      <do_if value="$weps.count == 0 or $reachall">
+        <set_value name="$weps" exact="$allweps"/>
+      </do_if>
+
+      <set_value name="$reach" exact="[]"/>
+      <do_all exact="$C.count" counter="$i">
+        <do_if value="$geom.$live.{$i}">
+          <set_value name="$m" exact="$geom.$parts.{$i}"/>
+          <set_value name="$dx" exact="$Q.x - $C.{$i}.x"/>
+          <set_value name="$dy" exact="$Q.y - $C.{$i}.y"/>
+          <set_value name="$dz" exact="$Q.z - $C.{$i}.z"/>
+          <set_value name="$d" exact="sqrt($dx * $dx + $dy * $dy + $dz * $dz)"/>
+          <set_value name="$ok" exact="false"/>
+          <do_if value="$simulated">
+            <!-- Estimate from the real weapon-to-hull distance now, adjusted by how much closer
+                 (or further) the simulated spot is to the module's centre. At the ship's own
+                 position this equals the real test; the bounding-sphere estimate used before
+                 overstated reach for large modules. -->
+            <set_value name="$sx" exact="$S0.x - $C.{$i}.x"/>
+            <set_value name="$sy" exact="$S0.y - $C.{$i}.y"/>
+            <set_value name="$sz" exact="$S0.z - $C.{$i}.z"/>
+            <set_value name="$dnow" exact="sqrt($sx * $sx + $sy * $sy + $sz * $sz)"/>
+            <do_all exact="$weps.count" counter="$w">
+              <do_if value="$weps.{$w}.bboxdistanceto.{$m} - ($dnow - $d) le $weps.{$w}.maxfirerange * $reachfrac">
+                <set_value name="$ok" exact="true"/>
+                <break/>
+              </do_if>
+            </do_all>
+          </do_if>
+          <do_else>
+            <do_all exact="$weps.count" counter="$w">
+              <do_if value="$weps.{$w}.bboxdistanceto.{$m} le $weps.{$w}.maxfirerange * $reachfrac">
+                <set_value name="$ok" exact="true"/>
+                <break/>
+              </do_if>
+            </do_all>
+          </do_else>
+          <do_if value="$ok">
+            <append_to_list name="$reach" exact="table[$m = $m, $d = $d]"/>
+          </do_if>
+        </do_if>
+      </do_all>
+      <do_if value="$reach.count == 0">
+        <return value="table[$fit = false, $reason = 'outofreach', $aim = null, $minslack = $minslack, $reachcount = 0, $checked = 0]"/>
+      </do_if>
+
+      <!-- 3. First feasible target: current aim first, then the $cap nearest -->
+      <sort_list list="$reach" sortbyvalue="loop.element.$d"/>
+      <set_value name="$order" exact="[]"/>
+      <do_if value="@$curaim.exists">
+        <do_all exact="$reach.count" counter="$i">
+          <do_if value="$reach.{$i}.$m == $curaim">
+            <append_to_list name="$order" exact="$curaim"/>
+            <break/>
+          </do_if>
+        </do_all>
+      </do_if>
+      <do_all exact="$reach.count" counter="$i">
+        <do_if value="$order.count ge $cap + (if $order.indexof.{$curaim} then 1 else 0)">
+          <break/>
+        </do_if>
+        <do_if value="$reach.{$i}.$m != $curaim">
+          <append_to_list name="$order" exact="$reach.{$i}.$m"/>
+        </do_if>
+      </do_all>
+
+      <!-- Simulated spot: its position in the ship's own frame, used as the ray's start offset -->
+      <do_if value="$simulated">
+        <create_position name="$off" space="$ship" value="$point" object="$space"/>
+        <do_if value="not $simsight">
+          <!-- sight from simulated spots not trusted: first reachable module, sight unknown -->
+          <return value="table[$fit = true, $reason = 'fit', $aim = $order.{1}, $minslack = $minslack, $reachcount = $reach.count, $checked = 0, $sightunknown = true]"/>
+        </do_if>
+      </do_if>
+
+      <set_value name="$checked" exact="0"/>
+      <do_all exact="$order.count" counter="$i">
+        <set_value name="$m" exact="$order.{$i}"/>
+        <set_value name="$checked" operation="add"/>
+        <do_if value="$simulated">
+          <check_line_of_sight name="$vis" object="$ship" target="$m" objectoffset="$off" useaimtarget="true" excludeself="true"/>
+        </do_if>
+        <do_else>
+          <check_line_of_sight name="$vis" object="$ship" target="$m" useaimtarget="true" excludeself="true"/>
+        </do_else>
+        <do_if value="$dbg ge 2">
+          <debug_to_file name="'standoff.log'" directory="'standoff'" output="not @player.entity.$StandoffSettings.$debugfileonly" text="'[%1] [Standoff] %2 sight: %3 module=%4 visible=%5'.[player.age, $who, (if $simulated then 'simulated' else 'here'), $m.knownname, $vis]"/>
+        </do_if>
+        <do_if value="$vis">
+          <return value="table[$fit = true, $reason = 'fit', $aim = $m, $minslack = $minslack, $reachcount = $reach.count, $checked = $checked]"/>
+        </do_if>
+      </do_all>
+
+      <return value="table[$fit = false, $reason = 'notarget', $aim = null, $minslack = $minslack, $reachcount = $reach.count, $checked = $checked]"/>
+    </actions>
+  </attention>
+</aiscript>

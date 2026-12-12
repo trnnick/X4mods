@@ -1,0 +1,251 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  lib.standoff.candidates
+  =======================
+  Find a new spot when the current one has no feasible target (or as fallback). Candidates, tried
+  nearest first, each evaluated with lib.standoff.evaluate before the ship commits to moving:
+    - advance: the current position onto the nearest live module's shell;
+    - grid: directions 30 deg apart around the station - toward the station plane's normal
+      (elevation 0/30/60/90 deg on the ship's side) and around it (azimuth 0, +-30 ... 180 deg).
+      Per direction: the polygon vertex (enclosing radius / cos 15 deg, outside every shell by
+      construction) and the same direction moved inward onto the zone (computed only when it is
+      about to be evaluated).
+  Spots within 1.5 km of a tried spot are skipped. At most $maxeval candidates are evaluated.
+  The route to the chosen spot is a polygon around the enclosing sphere in steps of <= 30 deg.
+  Returns table[$pos, $route, $aim, $kind, $az, $el, $evaluated, $exhausted, $fit].
+-->
+<aiscript name="lib.standoff.candidates" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="aiscripts.xsd" version="5">
+  <params>
+    <param name="ship"/>
+    <param name="target"/>
+    <param name="space"/>
+    <param name="geom"/>
+    <param name="tried" default="[]"/>
+    <param name="maxeval" default="12"/>
+    <param name="cap" default="10"/>
+    <param name="reachall" default="false"/>
+    <param name="simsight" default="true"/>
+    <param name="dbg" default="0"/>
+    <param name="who" default="''"/>
+  </params>
+  <attention min="unknown">
+    <actions>
+      <create_position name="$S" object="$ship" space="$space"/>
+      <set_value name="$G" exact="$geom.$centroid"/>
+
+      <!-- Frame: n = normal on the ship's side, u = ship's direction within the plane, w = n x u -->
+      <set_value name="$vx" exact="$S.x - $G.x"/>
+      <set_value name="$vy" exact="$S.y - $G.y"/>
+      <set_value name="$vz" exact="$S.z - $G.z"/>
+      <set_value name="$nx" exact="$geom.$nx"/>
+      <set_value name="$ny" exact="$geom.$ny"/>
+      <set_value name="$nz" exact="$geom.$nz"/>
+      <set_value name="$vn" exact="$vx * $nx + $vy * $ny + $vz * $nz"/>
+      <do_if value="$vn lt 0">
+        <set_value name="$nx" exact="0 - $nx"/>
+        <set_value name="$ny" exact="0 - $ny"/>
+        <set_value name="$nz" exact="0 - $nz"/>
+        <set_value name="$vn" exact="0 - $vn"/>
+      </do_if>
+      <set_value name="$ux" exact="$vx - $vn * $nx"/>
+      <set_value name="$uy" exact="$vy - $vn * $ny"/>
+      <set_value name="$uz" exact="$vz - $vn * $nz"/>
+      <set_value name="$ul" exact="sqrt($ux * $ux + $uy * $uy + $uz * $uz)"/>
+      <do_if value="$ul lt 1">
+        <!-- ship straight above/below the centre: any in-plane direction -->
+        <set_value name="$ux" exact="$ny * 0 - $nz * 1"/>
+        <set_value name="$uy" exact="$nz * 0 - $nx * 0"/>
+        <set_value name="$uz" exact="$nx * 1 - $ny * 0"/>
+        <set_value name="$ul" exact="sqrt($ux * $ux + $uy * $uy + $uz * $uz)"/>
+        <do_if value="$ul lt 0.001">
+          <set_value name="$ux" exact="1"/>
+          <set_value name="$uy" exact="0"/>
+          <set_value name="$uz" exact="0"/>
+          <set_value name="$ul" exact="1"/>
+        </do_if>
+      </do_if>
+      <set_value name="$ux" exact="$ux / $ul"/>
+      <set_value name="$uy" exact="$uy / $ul"/>
+      <set_value name="$uz" exact="$uz / $ul"/>
+      <set_value name="$wx" exact="$ny * $uz - $nz * $uy"/>
+      <set_value name="$wy" exact="$nz * $ux - $nx * $uz"/>
+      <set_value name="$wz" exact="$nx * $uy - $ny * $ux"/>
+      <set_value name="$rv" exact="$geom.$envr / 0.9659258"/>
+
+      <!-- Candidate list: table[$kind, $pos (null = inward, computed lazily), $vertex, $az, $el, $d] -->
+      <set_value name="$cands" exact="[]"/>
+      <run_script name="'lib.standoff.position'" result="$adv">
+        <param name="op" value="'advance'"/>
+        <param name="ship" value="$ship"/>
+        <param name="target" value="$target"/>
+        <param name="space" value="$space"/>
+        <param name="geom" value="$geom"/>
+        <param name="point" value="$S"/>
+      </run_script>
+      <set_value name="$dx" exact="$adv.$pos.x - $S.x"/>
+      <set_value name="$dy" exact="$adv.$pos.y - $S.y"/>
+      <set_value name="$dz" exact="$adv.$pos.z - $S.z"/>
+      <!-- (skipped if it hardly moves the ship: that is the spot that just failed) -->
+      <do_if value="sqrt($dx * $dx + $dy * $dy + $dz * $dz) ge 500">
+        <append_to_list name="$cands" exact="table[$kind = 'advance', $pos = $adv.$pos, $vertex = null, $az = 0, $el = 0, $d = 0]"/>
+      </do_if>
+
+      <!-- angles in degrees (plain numbers), converted to radians for cos/sin -->
+      <set_value name="$azs" exact="[0, 30, -30, 60, -60, 90, -90, 120, -120, 150, -150, 180]"/>
+      <set_value name="$els" exact="[0, 30, 60]"/>
+      <do_all exact="$els.count" counter="$e">
+        <do_all exact="$azs.count" counter="$a">
+          <set_value name="$el" exact="$els.{$e}"/>
+          <set_value name="$az" exact="$azs.{$a}"/>
+          <do_if value="not ($el == 0 and $az == 0)">
+            <set_value name="$ca" exact="cos($az * 0.0174533)"/>
+            <set_value name="$sa" exact="sin($az * 0.0174533)"/>
+            <set_value name="$ce" exact="cos($el * 0.0174533)"/>
+            <set_value name="$se" exact="sin($el * 0.0174533)"/>
+            <set_value name="$dirx" exact="($ux * $ca + $wx * $sa) * $ce + $nx * $se"/>
+            <set_value name="$diry" exact="($uy * $ca + $wy * $sa) * $ce + $ny * $se"/>
+            <set_value name="$dirz" exact="($uz * $ca + $wz * $sa) * $ce + $nz * $se"/>
+            <set_value name="$V" exact="position.[$G.x + $dirx * $rv, $G.y + $diry * $rv, $G.z + $dirz * $rv]"/>
+            <set_value name="$dx" exact="$V.x - $S.x"/>
+            <set_value name="$dy" exact="$V.y - $S.y"/>
+            <set_value name="$dz" exact="$V.z - $S.z"/>
+            <set_value name="$dv" exact="sqrt($dx * $dx + $dy * $dy + $dz * $dz)"/>
+            <!-- inward point first (closer to the station, better reach), then the vertex -->
+            <append_to_list name="$cands" exact="table[$kind = 'inward', $pos = null, $vertex = $V, $az = $az, $el = $el, $d = $dv]"/>
+            <append_to_list name="$cands" exact="table[$kind = 'vertex', $pos = $V, $vertex = $V, $az = $az, $el = $el, $d = $dv + 1]"/>
+          </do_if>
+        </do_all>
+      </do_all>
+      <!-- the pole (90 deg toward the normal) -->
+      <set_value name="$V" exact="position.[$G.x + $nx * $rv, $G.y + $ny * $rv, $G.z + $nz * $rv]"/>
+      <set_value name="$dx" exact="$V.x - $S.x"/>
+      <set_value name="$dy" exact="$V.y - $S.y"/>
+      <set_value name="$dz" exact="$V.z - $S.z"/>
+      <set_value name="$dv" exact="sqrt($dx * $dx + $dy * $dy + $dz * $dz)"/>
+      <append_to_list name="$cands" exact="table[$kind = 'inward', $pos = null, $vertex = $V, $az = 0, $el = 90, $d = $dv]"/>
+      <append_to_list name="$cands" exact="table[$kind = 'vertex', $pos = $V, $vertex = $V, $az = 0, $el = 90, $d = $dv + 1]"/>
+
+      <sort_list list="$cands" sortbyvalue="loop.element.$d"/>
+
+      <!-- Evaluate nearest first; skip tried spots -->
+      <set_value name="$chosen" exact="null"/>
+      <set_value name="$evaluated" exact="0"/>
+      <set_value name="$untried" exact="null"/>
+      <do_all exact="$cands.count" counter="$c">
+        <do_if value="$evaluated ge $maxeval">
+          <break/>
+        </do_if>
+        <set_value name="$cand" exact="$cands.{$c}"/>
+        <do_if value="$cand.$pos == null">
+          <run_script name="'lib.standoff.position'" result="$inw">
+            <param name="op" value="'inward'"/>
+            <param name="ship" value="$ship"/>
+            <param name="target" value="$target"/>
+            <param name="space" value="$space"/>
+            <param name="geom" value="$geom"/>
+            <param name="point" value="$cand.$vertex"/>
+          </run_script>
+          <set_value name="$cand.$pos" exact="$inw.$pos"/>
+        </do_if>
+        <do_if value="$cand.$pos != null">
+          <set_value name="$istried" exact="false"/>
+          <do_all exact="$tried.count" counter="$t">
+            <set_value name="$dx" exact="$cand.$pos.x - $tried.{$t}.x"/>
+            <set_value name="$dy" exact="$cand.$pos.y - $tried.{$t}.y"/>
+            <set_value name="$dz" exact="$cand.$pos.z - $tried.{$t}.z"/>
+            <do_if value="sqrt($dx * $dx + $dy * $dy + $dz * $dz) lt 1500">
+              <set_value name="$istried" exact="true"/>
+              <break/>
+            </do_if>
+          </do_all>
+          <do_if value="not $istried">
+            <do_if value="$untried == null">
+              <set_value name="$untried" exact="$cand"/>
+            </do_if>
+            <set_value name="$evaluated" operation="add"/>
+            <run_script name="'lib.standoff.evaluate'" result="$ev">
+              <param name="ship" value="$ship"/>
+              <param name="target" value="$target"/>
+              <param name="space" value="$space"/>
+              <param name="geom" value="$geom"/>
+              <param name="point" value="$cand.$pos"/>
+              <param name="reachall" value="$reachall"/>
+              <param name="cap" value="$cap"/>
+              <param name="simsight" value="$simsight"/>
+              <param name="dbg" value="$dbg"/>
+              <param name="who" value="$who"/>
+            </run_script>
+            <do_if value="$dbg ge 2">
+              <debug_to_file name="'standoff.log'" directory="'standoff'" output="not @player.entity.$StandoffSettings.$debugfileonly" text="'[%1] [Standoff] %2 candidate: kind=%3 az=%4 el=%5 dist=%6m result=%7 aim=%8 sightunknown=%9'.[player.age, $who, $cand.$kind, $cand.$az, $cand.$el, $cand.$d, $ev.$reason, @$ev.$aim.knownname, @$ev.$sightunknown]"/>
+            </do_if>
+            <do_if value="$ev.$fit">
+              <set_value name="$chosen" exact="$cand"/>
+              <set_value name="$chosenaim" exact="$ev.$aim"/>
+              <break/>
+            </do_if>
+          </do_if>
+        </do_if>
+      </do_all>
+
+      <set_value name="$fit" exact="$chosen != null"/>
+      <set_value name="$exhausted" exact="false"/>
+      <do_if value="$chosen == null">
+        <set_value name="$chosenaim" exact="null"/>
+        <!-- nothing passed: the advance if untried, else the nearest untried spot; if every
+             candidate has been tried, report exhausted (the order clears its memory) -->
+        <set_value name="$advtried" exact="false"/>
+        <do_all exact="$tried.count" counter="$t">
+          <set_value name="$dx" exact="$adv.$pos.x - $tried.{$t}.x"/>
+          <set_value name="$dy" exact="$adv.$pos.y - $tried.{$t}.y"/>
+          <set_value name="$dz" exact="$adv.$pos.z - $tried.{$t}.z"/>
+          <do_if value="sqrt($dx * $dx + $dy * $dy + $dz * $dz) lt 1500">
+            <set_value name="$advtried" exact="true"/>
+          </do_if>
+        </do_all>
+        <do_if value="not $advtried">
+          <set_value name="$chosen" exact="$cands.{1}"/>
+          <do_all exact="$cands.count" counter="$c">
+            <do_if value="$cands.{$c}.$kind == 'advance'">
+              <set_value name="$chosen" exact="$cands.{$c}"/>
+              <break/>
+            </do_if>
+          </do_all>
+        </do_if>
+        <do_elseif value="$untried != null">
+          <set_value name="$chosen" exact="$untried"/>
+        </do_elseif>
+        <do_else>
+          <set_value name="$exhausted" exact="true"/>
+          <set_value name="$chosen" exact="$cands.{1}"/>
+          <do_all exact="$cands.count" counter="$c">
+            <do_if value="$cands.{$c}.$kind == 'advance'">
+              <set_value name="$chosen" exact="$cands.{$c}"/>
+              <break/>
+            </do_if>
+          </do_all>
+        </do_else>
+      </do_if>
+      <set_value name="$T" exact="$chosen.$pos"/>
+
+      <!-- Route: the advance goes direct (the path planner still checks it); anything else
+           follows the polygon around the station (lib.standoff.position op 'route'). -->
+      <do_if value="$chosen.$kind == 'advance'">
+        <set_value name="$route" exact="[$T]"/>
+      </do_if>
+      <do_else>
+        <run_script name="'lib.standoff.position'" result="$rt">
+          <param name="op" value="'route'"/>
+          <param name="ship" value="$ship"/>
+          <param name="target" value="$target"/>
+          <param name="space" value="$space"/>
+          <param name="geom" value="$geom"/>
+          <param name="point" value="$S"/>
+          <param name="to" value="$T"/>
+        </run_script>
+        <set_value name="$route" exact="$rt.$route"/>
+      </do_else>
+
+      <return value="table[$pos = $T, $route = $route, $aim = $chosenaim, $kind = $chosen.$kind, $az = $chosen.$az, $el = $chosen.$el, $evaluated = $evaluated, $exhausted = $exhausted, $fit = $fit]"/>
+    </actions>
+  </attention>
+</aiscript>

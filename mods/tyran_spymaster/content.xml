@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<content id="spymaster" name="Spymaster" author="tyran_nick" version="100" date="2026-12-11" save="0" enabled="1">
+  <text language="" description="Adds a Spymaster tab to the map's left bar: lists your diplomacy agents, raises their negotiation or espionage skill to the next level, and sets your influence level. Uses the Map Hub tab when Map Hub is installed. Requires kuertee's UI Extensions and HUD."/>
+  <dependency id="kuerteeUIExtensionsAndHUD" optional="false" name="kuertee UI Extensions and HUD"/>
+  <dependency id="map_hub" optional="true" name="Map Hub"/>
+</content>

@@ -1,0 +1,991 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Soundtrack Selector: one new music entry per track, so the mod can choose, time and skip tracks. -->
+<!-- Adds entries only; no vanilla entry is changed. Tracks of missing DLCs are never played. -->
+<diff>
+  <add sel="/soundlibrary">
+    <sound id="music_tyran_ss_t001" description="Soundtrack Selector: X4 Ambient 02" repeat="-1" is3d="0" preload="0">
+      <sample start="music\cluster\p1_amb_02"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t002" description="Soundtrack Selector: X4 Ambient 03" repeat="-1" is3d="0" preload="0">
+      <sample start="music\cluster\p1_amb_03"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t003" description="Soundtrack Selector: X4 Ambient 06" repeat="-1" is3d="0" preload="0">
+      <sample start="music\Menu\p1_amb_06"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t004" description="Soundtrack Selector: X4 Ambient 07" repeat="-1" is3d="0" preload="0">
+      <sample start="music\cluster\p1_amb_07"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t005" description="Soundtrack Selector: Beyond the Gates" repeat="-1" is3d="0" preload="0">
+      <sample start="music\cluster\01. Alexei Zakharov - Beyond the Gates"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t006" description="Soundtrack Selector: Oblivion's Siren Call" repeat="-1" is3d="0" preload="0">
+      <sample start="music\cluster\06. Alexei Zakharov - Oblivion's Siren Call"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t007" description="Soundtrack Selector: HOL_02" repeat="-1" is3d="0" preload="0">
+      <sample start="music\legacy\Alexei Zakharov - HOL_02"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t008" description="Soundtrack Selector: HOL_06" repeat="-1" is3d="0" preload="0">
+      <sample start="music\legacy\Alexei Zakharov - HOL_06"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t009" description="Soundtrack Selector: Rebirth - Ambience 4" repeat="-1" is3d="0" preload="0">
+      <sample start="music\legacy\Alexei Zakharov - Rebirth - Ambience 4"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t010" description="Soundtrack Selector: Rebirth - Ambience 5" repeat="-1" is3d="0" preload="0">
+      <sample start="music\legacy\Alexei Zakharov - Rebirth - Ambience 5"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t011" description="Soundtrack Selector: Rebirth - Ambience 6" repeat="-1" is3d="0" preload="0">
+      <sample start="music\legacy\Alexei Zakharov - Rebirth - Ambience 6"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t012" description="Soundtrack Selector: Rebirth - Neutral 4" repeat="-1" is3d="0" preload="0">
+      <sample start="music\legacy\Alexei Zakharov - Rebirth - Neutral 4"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t013" description="Soundtrack Selector: Rebirth - Neutral 6" repeat="-1" is3d="0" preload="0">
+      <sample start="music\legacy\Alexei Zakharov - Rebirth - Neutral 6"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t014" description="Soundtrack Selector: Rebirth - Neutral 8" repeat="-1" is3d="0" preload="0">
+      <sample start="music\legacy\Alexei Zakharov - Rebirth - Neutral 8"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t015" description="Soundtrack Selector: Rebirth - Neutral 9" repeat="-1" is3d="0" preload="0">
+      <sample start="music\legacy\Alexei Zakharov - Rebirth - Neutral 9"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t016" description="Soundtrack Selector: Rebirth - Neutral 12" repeat="-1" is3d="0" preload="0">
+      <sample start="music\legacy\Alexei Zakharov - Rebirth - Neutral 12"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t017" description="Soundtrack Selector: Reunion - Tranquil Light" repeat="-1" is3d="0" preload="0">
+      <sample start="music\legacy\Alexei Zakharov - Reunion - Tranquil Light"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t018" description="Soundtrack Selector: Reunion - Yet to be Discovered" repeat="-1" is3d="0" preload="0">
+      <sample start="music\legacy\Alexei Zakharov - Reunion - Yet to be Discovered"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t019" description="Soundtrack Selector: teladi_outpost_02" repeat="-1" is3d="0" preload="0">
+      <sample start="music\legacy\Alexei Zakharov - teladi_outpost_02"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t020" description="Soundtrack Selector: teladi_outpost_03" repeat="-1" is3d="0" preload="0">
+      <sample start="music\legacy\Alexei Zakharov - teladi_outpost_03"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t021" description="Soundtrack Selector: X4 Ambient 04" repeat="-1" is3d="0" preload="0">
+      <sample start="music\Cluster\p1_amb_04"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t022" description="Soundtrack Selector: HOL_04" repeat="-1" is3d="0" preload="0">
+      <sample start="music\legacy\Alexei Zakharov - HOL_04"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t023" description="Soundtrack Selector: HOL_08" repeat="-1" is3d="0" preload="0">
+      <sample start="music\legacy\Alexei Zakharov - HOL_08"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t024" description="Soundtrack Selector: Rebirth - Ambience 1" repeat="-1" is3d="0" preload="0">
+      <sample start="music\legacy\Alexei Zakharov - Rebirth - Ambience 1"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t025" description="Soundtrack Selector: Rebirth - Neutral 2" repeat="-1" is3d="0" preload="0">
+      <sample start="music\legacy\Alexei Zakharov - Rebirth - Neutral 2"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t026" description="Soundtrack Selector: Rebirth - Neutral 5" repeat="-1" is3d="0" preload="0">
+      <sample start="music\legacy\Alexei Zakharov - Rebirth - Neutral 5"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t027" description="Soundtrack Selector: Rebirth - Neutral 11" repeat="-1" is3d="0" preload="0">
+      <sample start="music\legacy\Alexei Zakharov - Rebirth - Neutral 11"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t028" description="Soundtrack Selector: Rebirth - Neutral 15" repeat="-1" is3d="0" preload="0">
+      <sample start="music\legacy\Alexei Zakharov - Rebirth - Neutral 15"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t029" description="Soundtrack Selector: X4 Ambient 01" repeat="-1" is3d="0" preload="0">
+      <sample start="music\Cluster\p1_amb_01"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t030" description="Soundtrack Selector: HOL_05" repeat="-1" is3d="0" preload="0">
+      <sample start="music\legacy\Alexei Zakharov - HOL_05"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t031" description="Soundtrack Selector: HOL_07" repeat="-1" is3d="0" preload="0">
+      <sample start="music\legacy\Alexei Zakharov - HOL_07"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t032" description="Soundtrack Selector: Rebirth - Ambience 2" repeat="-1" is3d="0" preload="0">
+      <sample start="music\legacy\Alexei Zakharov - Rebirth - Ambience 2"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t033" description="Soundtrack Selector: Rebirth - Neutral 1" repeat="-1" is3d="0" preload="0">
+      <sample start="music\legacy\Alexei Zakharov - Rebirth - Neutral 1"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t034" description="Soundtrack Selector: Rebirth - Neutral 10" repeat="-1" is3d="0" preload="0">
+      <sample start="music\legacy\Alexei Zakharov - Rebirth - Neutral 10"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t035" description="Soundtrack Selector: Rebirth - Neutral 13" repeat="-1" is3d="0" preload="0">
+      <sample start="music\legacy\Alexei Zakharov - Rebirth - Neutral 13"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t036" description="Soundtrack Selector: Rebirth - Neutral 14" repeat="-1" is3d="0" preload="0">
+      <sample start="music\legacy\Alexei Zakharov - Rebirth - Neutral 14"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t037" description="Soundtrack Selector: X4 Ambient 05" repeat="-1" is3d="0" preload="0">
+      <sample start="music\Cluster\p1_amb_05"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t038" description="Soundtrack Selector: HOL_03" repeat="-1" is3d="0" preload="0">
+      <sample start="music\legacy\Alexei Zakharov - HOL_03"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t039" description="Soundtrack Selector: Rebirth - Neutral 3" repeat="-1" is3d="0" preload="0">
+      <sample start="music\legacy\Alexei Zakharov - Rebirth - Neutral 3"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t040" description="Soundtrack Selector: Rebirth - Neutral 7" repeat="-1" is3d="0" preload="0">
+      <sample start="music\legacy\Alexei Zakharov - Rebirth - Neutral 7"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t041" description="Soundtrack Selector: Rebirth - Neutral 16" repeat="-1" is3d="0" preload="0">
+      <sample start="music\legacy\Alexei Zakharov - Rebirth - Neutral 16"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t042" description="Soundtrack Selector: Reunion - Taming Stars" repeat="-1" is3d="0" preload="0">
+      <sample start="music\legacy\Alexei Zakharov - Reunion - Taming Stars"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t043" description="Soundtrack Selector: The Threat - Orbital Surfer" repeat="-1" is3d="0" preload="0">
+      <sample start="music\legacy\Alexei Zakharov - The Threat - Orbital Surfer"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t044" description="Soundtrack Selector: X4 Ambient 08" repeat="-1" is3d="0" preload="0">
+      <sample start="music\cluster\p1_amb_08"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t045" description="Soundtrack Selector: Where the Ravine Leads" repeat="-1" is3d="0" preload="0">
+      <sample start="music\cluster\05. Alexei Zakharov - Where the Ravine Leads"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t046" description="Soundtrack Selector: HOL_09" repeat="-1" is3d="0" preload="0">
+      <sample start="music\legacy\Alexei Zakharov - HOL_09"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t047" description="Soundtrack Selector: Rebirth - Ambience 3" repeat="-1" is3d="0" preload="0">
+      <sample start="music\legacy\Alexei Zakharov - Rebirth - Ambience 3"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t048" description="Soundtrack Selector: teladi_outpost_04" repeat="-1" is3d="0" preload="0">
+      <sample start="music\legacy\Alexei Zakharov - teladi_outpost_04"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t049" description="Soundtrack Selector: teladi_outpost_05" repeat="-1" is3d="0" preload="0">
+      <sample start="music\legacy\Alexei Zakharov - teladi_outpost_05"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t050" description="Soundtrack Selector: An Era of Perfect Stillness" repeat="-1" is3d="0" preload="0">
+      <sample start="music\cluster\10. Alexei Zakharov - An Era of Perfect Stillness"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t051" description="Soundtrack Selector: On Frontier's Blazing Edge" repeat="-1" is3d="0" preload="0">
+      <sample start="music\cluster\13. Alexei Zakharov - On Frontier's Blazing Edge"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t052" description="Soundtrack Selector: Turquoise Sea" repeat="-1" is3d="0" preload="0">
+      <sample start="music\cluster\14. Alexei Zakharov - Turquoise Sea"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t053" description="Soundtrack Selector: Reunion - Drums Of The Goner" repeat="-1" is3d="0" preload="0">
+      <sample start="music\legacy\Alexei Zakharov - Reunion - Drums Of The Goner"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t054" description="Soundtrack Selector: Veils of Wisdom" repeat="-1" is3d="0" preload="0">
+      <sample start="music\cluster\04. Alexei Zakharov - Veils of Wisdom"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t055" description="Soundtrack Selector: Right of Passage" repeat="-1" is3d="0" preload="0">
+      <sample start="music\cluster\06. Alexei Zakharov - Right of Passage"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t056" description="Soundtrack Selector: Planetesimals" repeat="-1" is3d="0" preload="0">
+      <sample start="music\cluster\07. Alexei Galygin - Planetesimals"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t057" description="Soundtrack Selector: Guise of Honesty" repeat="-1" is3d="0" preload="0">
+      <sample start="music\cluster\08. Alexei Zakharov - Guise of Honesty"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t058" description="Soundtrack Selector: Peril and Promise" repeat="-1" is3d="0" preload="0">
+      <sample start="music\cluster\09. Alexei Zakharov - Peril and Promise"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t059" description="Soundtrack Selector: A Glimpse of Forever" repeat="-1" is3d="0" preload="0">
+      <sample start="music\cluster\05. Alexei Zakharov - A Glimpse of Forever"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t060" description="Soundtrack Selector: Ghost of the Ocean" repeat="-1" is3d="0" preload="0">
+      <sample start="extensions\ego_dlc_boron\music\Cluster\02. Alexei Zakharov - Ghost of the Ocean"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t061" description="Soundtrack Selector: Bells of Fate" repeat="-1" is3d="0" preload="0">
+      <sample start="extensions\ego_dlc_boron\music\Cluster\04. Alexei Zakharov - Bells of Fate"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t062" description="Soundtrack Selector: Fading Hope" repeat="-1" is3d="0" preload="0">
+      <sample start="extensions\ego_dlc_boron\music\Cluster\11. Alexei Zakharov - Fading Hope"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t063" description="Soundtrack Selector: Songs of the Past" repeat="-1" is3d="0" preload="0">
+      <sample start="extensions\ego_dlc_boron\music\Cluster\13. Alexei Zakharov - Songs of the Past"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t064" description="Soundtrack Selector: Azimuth Golden Azure" repeat="-1" is3d="0" preload="0">
+      <sample start="extensions\ego_dlc_boron\music\Cluster\14. Alexei Zakharov - Azimuth Golden Azure"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t065" description="Soundtrack Selector: Yearning of Cobalt Blue (Epilogue)" repeat="-1" is3d="0" preload="0">
+      <sample start="extensions\ego_dlc_boron\music\Cluster\15. Alexei Zakharov - Yearning of Cobalt Blue (Epilogue)"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t066" description="Soundtrack Selector: Lullaby of the Lilac Star" repeat="-1" is3d="0" preload="0">
+      <sample start="extensions\ego_dlc_boron\music\Cluster\01. Alexei Zakharov - Lullaby of the Lilac Star"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t067" description="Soundtrack Selector: Shimmering Waves" repeat="-1" is3d="0" preload="0">
+      <sample start="extensions\ego_dlc_boron\music\Cluster\03. Alexei Zakharov - Shimmering Waves"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t068" description="Soundtrack Selector: Desolation of the Deep" repeat="-1" is3d="0" preload="0">
+      <sample start="extensions\ego_dlc_boron\music\Cluster\05. Alexei Zakharov - Desolation of the Deep"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t069" description="Soundtrack Selector: Provinces Adrift" repeat="-1" is3d="0" preload="0">
+      <sample start="extensions\ego_dlc_boron\music\Cluster\06. Alexei Zakharov - Provinces Adrift"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t070" description="Soundtrack Selector: Nostalgia" repeat="-1" is3d="0" preload="0">
+      <sample start="extensions\ego_dlc_boron\music\Cluster\07. Alexei Zakharov - Nostalgia"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t071" description="Soundtrack Selector: Call of Obscurity" repeat="-1" is3d="0" preload="0">
+      <sample start="extensions\ego_dlc_boron\music\Cluster\12. Alexei Zakharov - Call of Obscurity"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t072" description="Soundtrack Selector: Saudade" repeat="-1" is3d="0" preload="0">
+      <sample start="extensions\ego_dlc_boron\music\Cluster\08. Alexei Zakharov - Saudade"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t073" description="Soundtrack Selector: Return to Kingdom End" repeat="-1" is3d="0" preload="0">
+      <sample start="extensions\ego_dlc_boron\music\Cluster\10. Alexei Zakharov - Return to Kingdom End"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t074" description="Soundtrack Selector: Ode of the Black River" repeat="-1" is3d="0" preload="0">
+      <sample start="extensions\ego_dlc_boron\music\Cluster\16. Alexei Zakharov - Ode of the Black River"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t075" description="Soundtrack Selector: Guided By Unseen Hands" repeat="-1" is3d="0" preload="0">
+      <sample start="extensions\ego_dlc_split\music\cluster\04. Alexei Zakharov - Guided By Unseen Hands"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t076" description="Soundtrack Selector: Assembled for Eternity" repeat="-1" is3d="0" preload="0">
+      <sample start="extensions\ego_dlc_split\music\cluster\09. Alexei Zakharov - Assembled for Eternity"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t077" description="Soundtrack Selector: Last Farewell" repeat="-1" is3d="0" preload="0">
+      <sample start="extensions\ego_dlc_split\music\cluster\15. Alexei Zakharov - Last Farewell"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t078" description="Soundtrack Selector: Dominion of Providence" repeat="-1" is3d="0" preload="0">
+      <sample start="extensions\ego_dlc_split\music\cluster\08. Alexei Zakharov - Dominion of Providence"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t079" description="Soundtrack Selector: The Stars Bleed Crimson" repeat="-1" is3d="0" preload="0">
+      <sample start="extensions\ego_dlc_split\music\cluster\11. Alexei Zakharov - The Stars Bleed Crimson"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t080" description="Soundtrack Selector: Echoes of Grandeur" repeat="-1" is3d="0" preload="0">
+      <sample start="extensions\ego_dlc_split\music\cluster\12. Alexei Zakharov - Echoes of Grandeur"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t081" description="Soundtrack Selector: Federation Lost" repeat="-1" is3d="0" preload="0">
+      <sample start="extensions\ego_dlc_split\music\cluster\02. Alexei Zakharov - Federation Lost"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t082" description="Soundtrack Selector: Rhy's Defiance" repeat="-1" is3d="0" preload="0">
+      <sample start="extensions\ego_dlc_split\music\cluster\07. Alexei Zakharov - Rhy's Defiance"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t083" description="Soundtrack Selector: Heart of Acrimony" repeat="-1" is3d="0" preload="0">
+      <sample start="extensions\ego_dlc_split\music\cluster\03. Alexei Zakharov - Heart of Acrimony"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t084" description="Soundtrack Selector: Blind Course" repeat="-1" is3d="0" preload="0">
+      <sample start="extensions\ego_dlc_pirate\music\Cluster\Alexei Zakharov - Blind Course"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t085" description="Soundtrack Selector: Guiding Star" repeat="-1" is3d="0" preload="0">
+      <sample start="extensions\ego_dlc_pirate\music\Cluster\Alexei Zakharov - Guiding Star"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t086" description="Soundtrack Selector: Scoundrel Blood" repeat="-1" is3d="0" preload="0">
+      <sample start="extensions\ego_dlc_pirate\music\Cluster\Alexei Zakharov - Scoundrel Blood"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t087" description="Soundtrack Selector: Last Harbour" repeat="-1" is3d="0" preload="0">
+      <sample start="extensions\ego_dlc_pirate\music\Cluster\Alexei Zakharov - Last Harbour"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t088" description="Soundtrack Selector: Nameless Drifter" repeat="-1" is3d="0" preload="0">
+      <sample start="extensions\ego_dlc_pirate\music\Cluster\Alexei Zakharov - Nameless Drifter"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t089" description="Soundtrack Selector: Stigma Bound" repeat="-1" is3d="0" preload="0">
+      <sample start="extensions\ego_dlc_pirate\music\Cluster\Alexei Zakharov - Stigma Bound"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t090" description="Soundtrack Selector: Lost and Long Forgotten" repeat="-1" is3d="0" preload="0">
+      <sample start="extensions\ego_dlc_pirate\music\Cluster\Alexei Zakharov - Lost and Long Forgotten"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t091" description="Soundtrack Selector: Cradle of Humanity" repeat="-1" is3d="0" preload="0">
+      <sample start="extensions\ego_dlc_terran\music\1. Alexei Zakharov - Cradle of Humanity"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t092" description="Soundtrack Selector: Distant Dawn" repeat="-1" is3d="0" preload="0">
+      <sample start="extensions\ego_dlc_terran\music\13. Alexei Zakharov - Distant Dawn"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t093" description="Soundtrack Selector: Insomnia" repeat="-1" is3d="0" preload="0">
+      <sample start="extensions\ego_dlc_terran\music\14. Alexei Zakharov - Insomnia"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t094" description="Soundtrack Selector: The Traverse" repeat="-1" is3d="0" preload="0">
+      <sample start="extensions\ego_dlc_terran\music\3. Alexei Zakharov - The Traverse"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t095" description="Soundtrack Selector: Savage Soul" repeat="-1" is3d="0" preload="0">
+      <sample start="extensions\ego_dlc_terran\music\6. Alexei Zakharov - Savage Soul"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t096" description="Soundtrack Selector: Citadel Rim" repeat="-1" is3d="0" preload="0">
+      <sample start="extensions\ego_dlc_terran\music\7. Alexei Zakharov - Citadel Rim"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t097" description="Soundtrack Selector: Rise of the Protectorate" repeat="-1" is3d="0" preload="0">
+      <sample start="extensions\ego_dlc_terran\music\8. Alexei Zakharov - Rise of the Protectorate"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t098" description="Soundtrack Selector: Pulse and Flow" repeat="-1" is3d="0" preload="0">
+      <sample start="extensions\ego_dlc_terran\music\5. Alexei Zakharov - Pulse and Flow"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t099" description="Soundtrack Selector: Forsaking the Void" repeat="-1" is3d="0" preload="0">
+      <sample start="extensions\ego_dlc_terran\music\9. Alexei Zakharov - Forsaking the Void"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t100" description="Soundtrack Selector: Homesick" repeat="-1" is3d="0" preload="0">
+      <sample start="extensions\ego_dlc_terran\music\4. Alexei Zakharov - Homesick"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t101" description="Soundtrack Selector: Shining Currents" repeat="-1" is3d="0" preload="0">
+      <sample start="extensions\ego_dlc_terran\music\10. Alexei Zakharov - Shining Currents"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t102" description="Soundtrack Selector: Open Your Eyes" repeat="-1" is3d="0" preload="0">
+      <sample start="extensions\ego_dlc_terran\music\12. Alexei Zakharov - Open Your Eyes"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t103" description="Soundtrack Selector: Wings of the Wind" repeat="-1" is3d="0" preload="0">
+      <sample start="extensions\ego_dlc_terran\music\2. Alexei Zakharov - Wings of the Wind"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t104" description="Soundtrack Selector: Machine Heart" repeat="-1" is3d="0" preload="0">
+      <sample start="extensions\ego_dlc_terran\music\11. Alexei Zakharov - Machine Heart"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t105" description="Soundtrack Selector: Stardust Requiem" repeat="-1" is3d="0" preload="0">
+      <sample start="extensions\ego_dlc_timelines\music\x4_timelines_ost_01_stardust_requiem"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t106" description="Soundtrack Selector: Redemption" repeat="-1" is3d="0" preload="0">
+      <sample start="extensions\ego_dlc_timelines\music\x4_timelines_ost_02_redemption"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t107" description="Soundtrack Selector: Mission Control" repeat="-1" is3d="0" preload="0">
+      <sample start="extensions\ego_dlc_timelines\music\x4_timelines_ost_04_mission_control"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t108" description="Soundtrack Selector: Circular Triangle" repeat="-1" is3d="0" preload="0">
+      <sample start="extensions\ego_dlc_timelines\music\x4_timelines_ost_05_circular_triangle"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t109" description="Soundtrack Selector: Duel Of Immortals" repeat="-1" is3d="0" preload="0">
+      <sample start="extensions\ego_dlc_timelines\music\x4_timelines_ost_03_duel_of_immortals"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t110" description="Soundtrack Selector: Ashes" repeat="-1" is3d="0" preload="0">
+      <sample start="extensions\ego_dlc_timelines\music\x4_timelines_ost_07_ashes"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t111" description="Soundtrack Selector: Gamma Epsilon" repeat="-1" is3d="0" preload="0">
+      <sample start="extensions\ego_dlc_timelines\music\x4_timelines_ost_10_gamma_epsilon"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t112" description="Soundtrack Selector: Communion and Purpose" repeat="-1" is3d="0" preload="0">
+      <sample start="extensions\ego_dlc_mini_01\music\01. Alexei Zakharov - Communion and Purpose"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t113" description="Soundtrack Selector: Scarlet Unforgettable" repeat="-1" is3d="0" preload="0">
+      <sample start="extensions\ego_dlc_mini_02\music\03. Alexei Zakharov - Scarlet Unforgettable"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t114" description="Soundtrack Selector: Gravitas of Stars" repeat="-1" is3d="0" preload="0">
+      <sample start="extensions\ego_dlc_mini_02\music\06. Alexei Zakharov - Gravitas of Stars"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t115" description="Soundtrack Selector: I am Evil, I am Vice (Suspense)" repeat="-1" is3d="0" preload="0">
+      <sample start="music\Fight\Alexei Zakharov - I am Evil, I am Vice (Suspense)"/>
+      <volume start="0.4"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t116" description="Soundtrack Selector: Inertia (Suspense)" repeat="-1" is3d="0" preload="0">
+      <sample start="music\Fight\Alexei Zakharov - Inertia (Suspense)"/>
+      <volume start="0.4"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t117" description="Soundtrack Selector: Lost Children of Endless Space (Suspense)" repeat="-1" is3d="0" preload="0">
+      <sample start="music\Fight\Alexei Zakharov - Lost Children of Endless Space (Suspense)"/>
+      <volume start="0.4"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t118" description="Soundtrack Selector: Propulsion Exhaust (Suspense)" repeat="-1" is3d="0" preload="0">
+      <sample start="music\Fight\Alexei Zakharov - Propulsion Exhaust (Suspense)"/>
+      <volume start="0.4"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t119" description="Soundtrack Selector: I am Evil, I am Vice" repeat="-1" is3d="0" preload="0">
+      <sample start="music\Fight\Alexei Zakharov - I am Evil, I am Vice"/>
+      <volume start="0.4"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t120" description="Soundtrack Selector: Inertia" repeat="-1" is3d="0" preload="0">
+      <sample start="music\Fight\Alexei Zakharov - Inertia"/>
+      <volume start="0.4"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t121" description="Soundtrack Selector: Lost Children of Endless Space" repeat="-1" is3d="0" preload="0">
+      <sample start="music\Fight\Alexei Zakharov - Lost Children of Endless Space"/>
+      <volume start="0.4"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t122" description="Soundtrack Selector: Propulsion Exhaust" repeat="-1" is3d="0" preload="0">
+      <sample start="music\Fight\Alexei Zakharov - Propulsion Exhaust"/>
+      <volume start="0.4"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t123" description="Soundtrack Selector: Spawn of Desolation" repeat="-1" is3d="0" preload="0">
+      <sample start="music\Fight\Alexei Zakharov - Spawn of Desolation"/>
+      <volume start="0.4"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t124" description="Soundtrack Selector: fight_track_01" repeat="-1" is3d="0" preload="0">
+      <sample start="music\BigBattle\fight_track_01"/>
+      <volume start="0.4"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t125" description="Soundtrack Selector: fight_track_02" repeat="-1" is3d="0" preload="0">
+      <sample start="music\BigBattle\fight_track_02"/>
+      <volume start="0.4"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t126" description="Soundtrack Selector: fight_track_03" repeat="-1" is3d="0" preload="0">
+      <sample start="music\BigBattle\fight_track_03"/>
+      <volume start="0.4"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t127" description="Soundtrack Selector: fight_track_04" repeat="-1" is3d="0" preload="0">
+      <sample start="music\BigBattle\fight_track_04"/>
+      <volume start="0.4"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t128" description="Soundtrack Selector: fight_track_05" repeat="-1" is3d="0" preload="0">
+      <sample start="music\BigBattle\fight_track_05"/>
+      <volume start="0.4"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t129" description="Soundtrack Selector: fight_track_06" repeat="-1" is3d="0" preload="0">
+      <sample start="music\BigBattle\fight_track_06"/>
+      <volume start="0.4"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t130" description="Soundtrack Selector: Anthea's Ring" repeat="-1" is3d="0" preload="0">
+      <sample start="extensions\ego_dlc_mini_02\music\01. Alexei Zakharov - Anthea's Ring"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t131" description="Soundtrack Selector: Chandrashekhar Run" repeat="-1" is3d="0" preload="0">
+      <sample start="extensions\ego_dlc_mini_02\music\07. Alexei Galygin - Chandrashekhar Run"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t132" description="Soundtrack Selector: Rememberance" repeat="-1" is3d="0" preload="0">
+      <sample start="extensions\ego_dlc_mini_02\music\09. Alexei Zakharov - Rememberance"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t133" description="Soundtrack Selector: What Once We Had" repeat="-1" is3d="0" preload="0">
+      <sample start="extensions\ego_dlc_mini_02\music\10. Alexei Zakharov - What Once We Had"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t134" description="Soundtrack Selector: Dreamless Slumber Ceases" repeat="-1" is3d="0" preload="0">
+      <sample start="extensions\ego_dlc_mini_01\music\02. Alexei Zakharov - Dreamless Slumber Ceases"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t135" description="Soundtrack Selector: Planck Time Eternity" repeat="-1" is3d="0" preload="0">
+      <sample start="extensions\ego_dlc_mini_01\music\03. Alexei Zakharov - Planck Time Eternity"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t136" description="Soundtrack Selector: Icy Haze" repeat="-1" is3d="0" preload="0">
+      <sample start="extensions\ego_dlc_mini_01\music\05. Alexei Zakharov - Icy Haze"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t137" description="Soundtrack Selector: Streamlined Process" repeat="-1" is3d="0" preload="0">
+      <sample start="extensions\ego_dlc_timelines\music\x4_timelines_ost_09_streamlined_process"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t138" description="Soundtrack Selector: Kardashev Awaits" repeat="-1" is3d="0" preload="0">
+      <sample start="extensions\ego_dlc_mini_02\music\08. Alexei Zakharov - Kardashev Awaits"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t139" description="Soundtrack Selector: The Nine Sievert Goodbye" repeat="-1" is3d="0" preload="0">
+      <sample start="extensions\ego_dlc_mini_02\music\02. Alexei Zakharov - The Nine Sievert Goodbye"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_t140" description="Soundtrack Selector: Menace Machine" repeat="-1" is3d="0" preload="0">
+      <sample start="extensions\ego_dlc_mini_02\music\04. Alexei Zakharov - Menace Machine"/>
+      <volume start="0.3"/>
+      <effects>
+        <fade in="1.66667" out="0.666667"/>
+      </effects>
+    </sound>
+    <sound id="music_tyran_ss_silence" description="Soundtrack Selector: no music" repeat="-1" is3d="0" preload="0">
+      <sample start="sfx\dummysilence"/>
+      <volume start="0.0"/>
+    </sound>
+  </add>
+</diff>

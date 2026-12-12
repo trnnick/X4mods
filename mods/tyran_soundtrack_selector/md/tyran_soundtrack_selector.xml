@@ -1,0 +1,224 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Soundtrack Selector - music player.
+
+  The UI file (ui/tyran_soundtrack_selector_map.lua) owns the playlists and decides which track plays.
+  This script plays tracks, follows sector changes, and drives the UI's track timer.
+
+  UI -> MD (event_ui_triggered, screen 'TyranSoundtrackSelector'):
+    'play'    param3 = target  -> lock music to a target until changed
+    'skip'                     -> play the skip target now; back to game music when the sector changes
+    'setskip' param3 = target  -> which target 'skip' uses
+    'auto'                     -> hand music back to the game (vanilla behaviour)
+    'track'   param3 = sound   -> play this track now (start, next, previous, end of track)
+
+  MD -> UI (raise_lua_event):
+    'tyran_ss.pick'    "reason;target;sectormacro;clustermacro"  reason = start | sector
+    'tyran_ss.tick'    every second while a target is active (track end check, real time)
+    'tyran_ss.stopped' music handed back to the game
+
+  A target is a station id ('base', 'boron', 'combat', ...) or 'sector' (this sector's own music).
+  State for the UI: player.entity.$tyran_ss_state = [mode, target, sound, temp, skiptarget].
+  Nothing vanilla is overridden: <play_music> pauses the game's music handling while our track plays,
+  <stop_music> hands control back. Choices are not kept across loads.
+-->
+<mdscript name="Tyran_SoundtrackSelector" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="md.xsd">
+  <cues>
+    <cue name="Main" namespace="this" version="1">
+      <conditions>
+        <check_any>
+          <event_game_started />
+          <event_game_loaded />
+        </check_any>
+      </conditions>
+      <actions>
+        <include_actions ref="Reset" />
+        <debug_text text="'[SoundtrackSelector] initialised'" filter="general" />
+      </actions>
+      <cues>
+
+        <!-- Shared actions. Variables live in Main's namespace. -->
+        <library name="Publish">
+          <actions>
+            <set_value name="player.entity.$tyran_ss_state" exact="[$Mode, $Target, $Sound, $Temp, $SkipTarget]" />
+          </actions>
+        </library>
+
+        <library name="StopOurs">
+          <actions>
+            <do_if value="$Sound != ''">
+              <stop_music />
+            </do_if>
+            <set_value name="$Sound" exact="''" />
+          </actions>
+        </library>
+
+        <library name="Reset">
+          <actions>
+            <set_value name="$Mode" exact="'auto'" />
+            <set_value name="$Target" exact="''" />
+            <set_value name="$Sound" exact="''" />
+            <set_value name="$Temp" exact="0" />
+            <set_value name="$LastSector" exact="null" />
+            <set_value name="$SkipTarget" exact="'sector'" />
+            <set_value name="$Reason" exact="''" />
+            <include_actions ref="Publish" />
+            <raise_lua_event name="'tyran_ss.stopped'" />
+          </actions>
+        </library>
+
+        <!-- Ask the UI for a track. Set $Reason first. -->
+        <library name="RequestPick">
+          <actions>
+            <do_if value="player.sector">
+              <raise_lua_event name="'tyran_ss.pick'" param="$Reason + ';' + $Target + ';' + player.sector.macro.id + ';' + player.cluster.macro.id" />
+            </do_if>
+            <do_else>
+              <raise_lua_event name="'tyran_ss.pick'" param="$Reason + ';' + $Target + ';;'" />
+            </do_else>
+          </actions>
+        </library>
+
+        <library name="BackToGame">
+          <actions>
+            <include_actions ref="StopOurs" />
+            <set_value name="$Mode" exact="'auto'" />
+            <set_value name="$Target" exact="''" />
+            <set_value name="$Temp" exact="0" />
+            <set_value name="$LastSector" exact="null" />
+            <include_actions ref="Publish" />
+            <raise_lua_event name="'tyran_ss.stopped'" />
+          </actions>
+        </library>
+
+        <!-- Lock music to a station or to the sector's music. -->
+        <cue name="OnPlay" instantiate="true">
+          <conditions>
+            <event_ui_triggered screen="'TyranSoundtrackSelector'" control="'play'" />
+            <check_value value="(typeof event.param3).isstring and event.param3 != ''" />
+          </conditions>
+          <actions>
+            <set_value name="$Mode" exact="'station'" />
+            <set_value name="$Target" exact="event.param3" />
+            <set_value name="$Temp" exact="0" />
+            <set_value name="$LastSector" exact="player.sector" />
+            <include_actions ref="Publish" />
+            <set_value name="$Reason" exact="'start'" />
+            <include_actions ref="RequestPick" />
+            <debug_text text="'[SoundtrackSelector] locked: ' + $Target" filter="general" />
+          </actions>
+        </cue>
+
+        <!-- Replace the current game music (e.g. combat) until the player changes sector. -->
+        <cue name="OnSkip" instantiate="true">
+          <conditions>
+            <event_ui_triggered screen="'TyranSoundtrackSelector'" control="'skip'" />
+            <check_value value="$Mode == 'auto'" />
+          </conditions>
+          <actions>
+            <set_value name="$Mode" exact="'station'" />
+            <set_value name="$Target" exact="$SkipTarget" />
+            <set_value name="$Temp" exact="1" />
+            <set_value name="$LastSector" exact="player.sector" />
+            <include_actions ref="Publish" />
+            <set_value name="$Reason" exact="'start'" />
+            <include_actions ref="RequestPick" />
+            <debug_text text="'[SoundtrackSelector] skip to: ' + $Target" filter="general" />
+          </actions>
+        </cue>
+
+        <cue name="OnSetSkip" instantiate="true">
+          <conditions>
+            <event_ui_triggered screen="'TyranSoundtrackSelector'" control="'setskip'" />
+            <check_value value="(typeof event.param3).isstring and event.param3 != ''" />
+          </conditions>
+          <actions>
+            <set_value name="$SkipTarget" exact="event.param3" />
+            <include_actions ref="Publish" />
+          </actions>
+        </cue>
+
+        <cue name="OnAuto" instantiate="true">
+          <conditions>
+            <event_ui_triggered screen="'TyranSoundtrackSelector'" control="'auto'" />
+          </conditions>
+          <actions>
+            <include_actions ref="BackToGame" />
+            <debug_text text="'[SoundtrackSelector] back to game music'" filter="general" />
+          </actions>
+        </cue>
+
+        <!-- Play a track chosen by the UI (always restarts, so 'previous' can restart the current track). -->
+        <cue name="OnTrack" instantiate="true">
+          <conditions>
+            <event_ui_triggered screen="'TyranSoundtrackSelector'" control="'track'" />
+            <check_value value="(typeof event.param3).isstring and event.param3 != ''" />
+            <check_value value="$Mode == 'station'" />
+          </conditions>
+          <actions>
+            <include_actions ref="StopOurs" />
+            <set_value name="$Sound" exact="event.param3" />
+            <play_music music="$Sound" loop="true" />
+            <include_actions ref="Publish" />
+            <debug_text text="'[SoundtrackSelector] track: ' + $Sound" filter="general" />
+          </actions>
+        </cue>
+
+        <!-- Once a second while active: let the UI check whether the track has ended (it uses real time). -->
+        <cue name="Tick" instantiate="true" checkinterval="1s">
+          <conditions>
+            <check_value value="$Mode == 'station' and $Sound != ''" />
+          </conditions>
+          <actions>
+            <raise_lua_event name="'tyran_ss.tick'" />
+          </actions>
+        </cue>
+
+        <!-- Sector changed: end a temporary skip, or follow the new sector's music. -->
+        <cue name="SectorWatch" instantiate="true" checkinterval="3s">
+          <conditions>
+            <check_value value="$Mode == 'station' and player.sector != null and player.sector != $LastSector" />
+          </conditions>
+          <actions>
+            <set_value name="$LastSector" exact="player.sector" />
+            <do_if value="$Temp == 1">
+              <include_actions ref="BackToGame" />
+              <debug_text text="'[SoundtrackSelector] left sector, back to game music'" filter="general" />
+            </do_if>
+            <do_elseif value="$Target == 'sector'">
+              <set_value name="$Reason" exact="'sector'" />
+              <include_actions ref="RequestPick" />
+            </do_elseif>
+          </actions>
+        </cue>
+
+        <!-- Choices are not kept across loads: always start on game music. -->
+        <cue name="OnLoaded" instantiate="true">
+          <conditions>
+            <event_game_loaded />
+          </conditions>
+          <actions>
+            <include_actions ref="StopOurs" />
+            <include_actions ref="Reset" />
+          </actions>
+        </cue>
+
+        <!-- Clean shutdown when the mod is deactivated in UIX's Extensions menu. -->
+        <cue name="OnDeactivate" instantiate="true">
+          <conditions>
+            <event_ui_triggered screen="'OptionsMenu'" control="'uix_deactivate_mod'" />
+            <check_value value="event.param3 == 'tyran_soundtrack_selector'" />
+          </conditions>
+          <actions>
+            <include_actions ref="StopOurs" />
+            <set_value name="$Mode" exact="'auto'" />
+            <set_value name="$Temp" exact="0" />
+            <remove_value name="player.entity.$tyran_ss_state" />
+            <raise_lua_event name="'tyran_ss.stopped'" />
+          </actions>
+        </cue>
+
+      </cues>
+    </cue>
+  </cues>
+</mdscript>

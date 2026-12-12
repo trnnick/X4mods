@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<language>
+  <page id="1928501" title="Paint Trader" descr="Paint Trader mod" voice="no">
+    <t id="1">Paint Trader</t>
+    <t id="3">Promotion Liveries</t>
+    <t id="4">Venture Liveries</t>
+    <t id="5">Mission Liveries</t>
+    <t id="11">Quality 1 Paint Jobs</t>
+    <t id="12">Quality 2 Paint Jobs</t>
+    <t id="13">Quality 3 Paint Jobs</t>
+    <t id="51">Zyarth and Rhak Patriarchy</t>
+    <t id="54">Court of Curbs and Cabal of Curbs</t>
+    <t id="63">Ownerless</t>
+    <t id="70">Faction Liveries: %s</t>
+    <t id="71">Other Paint Jobs</t>
+    <t id="90">Paint Trader</t>
+    <t id="91">Price scale</t>
+    <t id="92">Scales the price of every paint job sold by the Paint Trader. 100% is the default price, 200% doubles it, 0% makes paint jobs cost 1 Cr.</t>
+  </page>
+</language>

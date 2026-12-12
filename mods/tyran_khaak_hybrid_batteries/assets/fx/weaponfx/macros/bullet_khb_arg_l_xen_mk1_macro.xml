@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<macros>
+  <!-- Vanilla 1900 dmg, 0.65/s, heat 384, lifetime 8.2 (9.0 km), angle 1.15. Hybrid: 3500 dmg, 1.2/s, heat 300, 9.9 km, angle 0.9 (Xenon laser). Xenon L laser look and sound. -->
+  <macro name="bullet_khb_arg_l_xen_mk1_macro" class="bullet">
+    <component ref="bullet_xen_l_laser_01_mk1" />
+    <properties>
+      <ammunition value="6" reload="4.5" />
+      <bullet speed="1100" lifetime="9" amount="1" barrelamount="2" delay="0.15" icon="weapon_laser_mk1" angle="0.9" maxhits="1" ricochet="0" scale="0" attach="0" />
+      <heat value="300" />
+      <reload rate="1.2" />
+      <damage value="3500" shielddisruption="10" repair="0" />
+      <effects>
+        <bigobjectimpact inside="impact_xen_l_laser_01_mk1_bigobject_inside" ref="impact_xen_l_laser_01_mk1_bigobject" />
+        <impact inside="impact_xen_l_laser_01_mk1_inside" ref="impact_xen_l_laser_01_mk1" />
+        <launch ref="muzzle_turret_xen_l_laser_01_mk1" />
+      </effects>
+      <sounds>
+        <firing ref="turret_xen_l_laser_01_mk1_flyby" repeat="-1" />
+      </sounds>
+      <weapon system="weapon_standard" />
+    </properties>
+  </macro>
+</macros>

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<content id="soundtrack_selector"
+  name="Soundtrack Selector"
+  author="tyran_nick"
+  version="100"
+  date="2026-11-25"
+  save="false"
+  enabled="1">
+
+  <text language="" description="Soundtrack Selector&#13;&#10;&#13;&#10;Choose your music live, like switching radio stations, from the music-note icon at the bottom of the map's left sidebar.&#13;&#10;&#13;&#10;- This sector's music: each sector's normal music, with no combat music. Follows you between sectors.&#13;&#10;- Stations: the base game, any installed DLC soundtrack, or the combat tracks, everywhere and through combat.&#13;&#10;- No music: silence until you choose something else.&#13;&#10;- Change Combat Music: when combat music starts, switch to normal music (or silence) until you leave the sector.&#13;&#10;- Now playing: track name and number, with Previous and Next.&#13;&#10;- Game default: back to vanilla music at any time.&#13;&#10;&#13;&#10;Nothing vanilla is replaced. Stations for DLCs you do not own are hidden. Choices reset when you load a save.&#13;&#10;&#13;&#10;Track lengths are included. After a game update that changes music files, run generate_track_durations.ps1 in the mod folder (right-click > Run with PowerShell) to refresh them: it only reads game files and rewrites ui\tyran_ss_durations.lua.&#13;&#10;&#13;&#10;Requires kuertee's UI Extensions and HUD." />
+
+  <dependency id="kuerteeUIExtensionsAndHUD" optional="false" name="kuertee UI Extensions and HUD" />
+  <dependency id="map_hub"           optional="true" name="Map Hub" />
+  <dependency id="ego_dlc_split"    optional="true" name="Split Vendetta" />
+  <dependency id="ego_dlc_terran"    optional="true" name="Cradle of Humanity" />
+  <dependency id="ego_dlc_pirate"    optional="true" name="Tides of Avarice" />
+  <dependency id="ego_dlc_boron"     optional="true" name="Kingdom End" />
+  <dependency id="ego_dlc_timelines" optional="true" name="Timelines" />
+  <dependency id="ego_dlc_mini_01"   optional="true" name="Hyperion Pack" />
+  <dependency id="ego_dlc_mini_02"   optional="true" name="Envoy Pack" />
+</content>

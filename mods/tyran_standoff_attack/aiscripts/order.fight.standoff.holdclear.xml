@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  order.fight.standoff.holdclear  (order "StandoffHoldClear")
+  ==============================
+  Given by a commander running "Attack at Standoff" to its non-combat subordinates
+  (auxiliaries, miners, traders, ...) when "Non-combat ships hold clear" is on. They wait
+  outside the standoff zone and outside the station's weapon range, without firing, and
+  return to their default behaviour when the commander's order ends.
+  The behaviour is order.fight.standoff in hold-clear mode, run the same way vanilla reuses
+  order scripts (e.g. order.trade.routine.advanced runs order.trade.routine).
+-->
+<aiscript name="order.fight.standoff.holdclear" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="aiscripts.xsd" version="1">
+  <order id="StandoffHoldClear" name="{90417,30}" description="{90417,31}" category="internal" infinite="false">
+    <params>
+      <param name="target" required="true" default="null" type="object" text="{90417,10}" comment="Station being attacked">
+        <input_param name="class" value="[class.station]"/>
+      </param>
+      <param name="leader" default="null" type="internal" comment="Commander running the standoff attack"/>
+      <param name="rangefraction" default="0" type="internal" comment="Commander's range fraction in percent (0 = options menu setting)"/>
+      <param name="spreadangle" default="0" type="internal" comment="Start-point rotation for spacing"/>
+    </params>
+    <!-- The station to keep clear of, shown on the map -->
+    <location condition="@$target.canbeattacked" object="$target"/>
+  </order>
+  <attention min="unknown">
+    <actions>
+      <run_script name="'order.fight.standoff'">
+        <param name="target" value="$target"/>
+        <param name="leader" value="$leader"/>
+        <param name="rangefraction" value="$rangefraction"/>
+        <param name="spreadangle" value="$spreadangle"/>
+        <param name="propagate" value="true"/>
+        <param name="holdclear" value="true"/>
+      </run_script>
+    </actions>
+  </attention>
+</aiscript>

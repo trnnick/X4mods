@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Xenon Crisis Tracker: adds a hook to the crisis so the map tab can start the next invasion.
+  The added cue only exists while a crisis is running (child of TriggerCrisis) and starts the
+  invasion exactly like the game's own Invasion_Ticker does, respecting the concurrent limit.
+  Removing the mod removes this cue; the crisis then continues unchanged.
+-->
+<diff>
+  <add sel="//cue[@name='TriggerCrisis']/cues">
+    <cue name="XCT_StartInvasionNow" instantiate="true">
+      <conditions>
+        <event_cue_signalled cue="md.XCT_Crisis_Tracker.StartNextInvasion"/>
+        <check_value value="Crisis_Init.state == cuestate.complete"/>
+        <check_value value="not $EndInvasionEntry"/>
+      </conditions>
+      <actions>
+        <run_actions ref="Get_Num_Active_Invasions" result="this.$ActiveCount">
+          <param name="InvasionHistoryList" value="$InvasionHistory"/>
+        </run_actions>
+        <do_if value="this.$ActiveCount lt $MaxConcurrentInvasions">
+          <signal_cue cue="SelectInvasionSector"/>
+        </do_if>
+      </actions>
+    </cue>
+  </add>
+</diff>

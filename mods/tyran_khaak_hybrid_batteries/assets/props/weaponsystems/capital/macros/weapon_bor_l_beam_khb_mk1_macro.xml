@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<macros>
+  <!-- Vanilla Ray battery model, cooling and turning; Ravager charge sound. -->
+  <macro name="weapon_bor_l_beam_khb_mk1_macro" class="weapon">
+    <component ref="weapon_bor_l_beam_01_mk1" />
+    <properties>
+      <identification name="{72400,11}" makerrace="boron" description="{72400,12}" mk="1" />
+      <bullet class="bullet_khb_bor_l_beam_mk1_macro" />
+      <heat overheat="10000" cooldelay="2" overheatcooldelay="2" coolrate="1660" reenable="1" />
+      <rotationspeed max="10" />
+      <rotationacceleration max="3" />
+      <hull max="10000" threshold="0.2" />
+      <weapon angle="10" />
+      <effects>
+        <firing start="muzzle_bor_l_beam_01_mk1" stop="stopshooting_bor_l_beam_01_mk1" />
+      </effects>
+      <sounds>
+        <firing ref="weapon_kha_l_beam_01_mk1_charge" />
+      </sounds>
+    </properties>
+  </macro>
+</macros>

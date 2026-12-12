@@ -1,0 +1,122 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Spymaster
+  Handles the buttons of the map tab (ui/spymaster_tab.lua):
+    raise_neg / raise_esp  param3 = agent   raise that skill to the next experience level
+    set_influence          param3 = 1..8    set player influence to the minimum of that level
+  After each change it raises the Lua event 'Spymaster.updated' so the tab redraws.
+
+  Agent skills are the blackboard values $diplomacy_exp_negotiation and $diplomacy_exp_espionage
+  (see md.Diplomacy AgentExperience_RewardEvaluation). Experience levels come from
+  libraries/diplomacy.xml <experience>; the rank is worked out by the game from the sum of both.
+-->
+<mdscript name="Spymaster" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="md.xsd">
+  <cues>
+    <cue name="Main" version="1">
+      <actions>
+        <!-- Experience level thresholds: Unskilled, Novice, Competent, Proficient, Experienced, Expert -->
+        <set_value name="$ExpLevels" exact="[0, 10, 20, 50, 100, 200]"/>
+        <set_value name="$InfluenceLevels" exact="[influence.none, influence.verylow, influence.low, influence.lowmedium, influence.medium, influence.mediumhigh, influence.high, influence.veryhigh]"/>
+      </actions>
+      <cues>
+
+        <!-- ============ Raise a skill ============ -->
+
+        <cue name="UI_RaiseSkill" instantiate="true">
+          <conditions>
+            <event_ui_triggered screen="'Spymaster'"/>
+            <check_value value="event.param2 == 'raise_neg' or event.param2 == 'raise_esp'"/>
+          </conditions>
+          <actions>
+            <set_value name="$Agent" exact="event.param3"/>
+            <do_if value="not @$Agent.exists or not md.$PlayerAgentTable? or not md.$PlayerAgentTable.{$Agent}?">
+              <debug_text text="'Spymaster: ignored, not one of your agents: ' + $Agent" filter="general"/>
+            </do_if>
+            <do_else>
+              <do_if value="event.param2 == 'raise_neg'">
+                <set_value name="$Current" exact="@$Agent.$diplomacy_exp_negotiation"/>
+              </do_if>
+              <do_else>
+                <set_value name="$Current" exact="@$Agent.$diplomacy_exp_espionage"/>
+              </do_else>
+
+              <set_value name="$Next" exact="null"/>
+              <do_for_each name="$Level" in="$ExpLevels">
+                <do_if value="$Next == null and $Level gt $Current">
+                  <set_value name="$Next" exact="$Level"/>
+                </do_if>
+              </do_for_each>
+
+              <do_if value="$Next != null">
+                <do_if value="event.param2 == 'raise_neg'">
+                  <set_value name="$Agent.$diplomacy_exp_negotiation" exact="$Next"/>
+                </do_if>
+                <do_else>
+                  <set_value name="$Agent.$diplomacy_exp_espionage" exact="$Next"/>
+                </do_else>
+                <debug_text text="'Spymaster: ' + $Agent.knownname + ' ' + event.param2 + ' ' + $Current + ' -> ' + $Next" filter="general"/>
+
+                <!-- Same achievement check as the base game -->
+                <do_if value="(@$Agent.$diplomacy_exp_negotiation + @$Agent.$diplomacy_exp_espionage) ge 400">
+                  <unlock_achievement name="SPYMASTER"/>
+                </do_if>
+              </do_if>
+            </do_else>
+            <raise_lua_event name="'Spymaster.updated'"/>
+          </actions>
+        </cue>
+
+        <!-- ============ Set influence level ============ -->
+
+        <cue name="UI_SetInfluence" instantiate="true">
+          <conditions>
+            <event_ui_triggered screen="'Spymaster'" control="'set_influence'"/>
+          </conditions>
+          <actions>
+            <set_value name="$Index" exact="@event.param3"/>
+            <do_if value="$Index and $Index ge 1 and $Index le $InfluenceLevels.count">
+              <!-- Lua numbers may arrive as floats -->
+              <set_value name="$Target" exact="$InfluenceLevels.{($Index)i}.min"/>
+              <set_value name="$Before" exact="player.influence"/>
+              <apply_player_influence influence="$Target - $Before"/>
+              <debug_text text="'Spymaster: influence ' + $Before + ' -> ' + player.influence + ' (target ' + $Target + ')'" filter="general"/>
+            </do_if>
+            <do_else>
+              <debug_text text="'Spymaster: ignored influence request ' + $Index" filter="general"/>
+            </do_else>
+            <raise_lua_event name="'Spymaster.updated'"/>
+          </actions>
+        </cue>
+
+        <!-- ============ Make every gift effect known ============ -->
+        <!-- Uses the game's own tables (extended by each DLC): every diplomacy faction x every bribe ware.
+             Afterwards the Diplomacy screen shows the up/down arrow for each gift instead of "?". -->
+
+        <cue name="UI_RevealGifts" instantiate="true">
+          <conditions>
+            <event_ui_triggered screen="'Spymaster'" control="'reveal_gifts'"/>
+          </conditions>
+          <actions>
+            <set_value name="$Factions" exact="@md.Diplomacy.Start.$DiplomacyFactionTable"/>
+            <set_value name="$Bribes" exact="@md.Diplomacy.Start.$DiplomaticBribesTable"/>
+            <set_value name="$Count" exact="0"/>
+            <do_if value="$Factions and $Bribes">
+              <do_for_each name="$Faction" valuename="$Info" in="$Factions">
+                <do_if value="@$Info.$DiplomatAvailable.{1} != 'no'">
+                  <do_for_each name="$Ware" in="$Bribes">
+                    <set_diplomacy_gift_known faction="$Faction" ware="$Ware"/>
+                    <set_value name="$Count" operation="add" exact="1"/>
+                  </do_for_each>
+                </do_if>
+              </do_for_each>
+            </do_if>
+            <debug_text text="'Spymaster: made ' + $Count + ' gift effects known'" filter="general"/>
+            <set_value name="player.entity.$Spymaster_GiftsKnown" exact="$Count"/>
+            <raise_lua_event name="'Spymaster.updated'"/>
+          </actions>
+        </cue>
+
+      </cues>
+    </cue>
+  </cues>
+</mdscript>

@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<language id="44">
+  <page id="72400" title="Kha'ak Hybrid Main Batteries" descr="" voice="no">
+    <t id="1">ATF XL Kha'ak Hybrid Battery</t>
+    <t id="2">"The Asgard's reactors were never the problem. The heat was. During the incursions, I watched Ravager after Ravager fire without ever faltering, and I could not stop wondering how."\n\nBoso Ta's answer was to marry the Terran main battery reactors to the cooling and charging systems of a Kha'ak beam emitter core. The Kha'ak Hybrid Battery gathers its energy for a few seconds, then releases it in a single sustained violet beam that tears through shields and hull alike, and it never overheats mid-shot as the original Asgard battery does. Terran engineers remain uneasy about alien hardware at the heart of their flagship. Their admirals are considerably less troubled.</t>
+    <t id="11">BOR Ray Kha'ak Hybrid Projector</t>
+    <t id="12">"So many Ravagers came with the Xenon. While it was a dire situation, it was also a rare opportunity to study them up close."\n\nFrom the emitter cores recovered in the aftermath, Boso Ta persuaded Boron technology to accommodate something it was never meant to hold. The Kha'ak Hybrid Projector charges briefly and then releases a violet beam that reaches further and strikes far harder than the standard Ray Ion Projector, against shields and hull alike. The price of the graft is the delicate drive disruption field of the original design, which the Kha'ak core will not tolerate.</t>
+    <t id="101">Kha'ak Hybrid Asgard Battery</t>
+    <t id="102">"The Terran engineers have created a terrifying weapon, but the Kha'ak have shown us a few new tricks." Boso Ta wishes to merge the reactors of the Asgard main battery with Kha'ak cooling technology. Unlocks the blueprint for the ATF XL Kha'ak Hybrid Battery.</t>
+    <t id="111">Kha'ak Hybrid Ray Projector</t>
+    <t id="112">"These Ravagers are fascinating, especially their beam emitter cores!" Boso Ta believes that Boron technology can be persuaded to accommodate Kha'ak technology. The result reaches further and strikes harder, though it no longer disrupts travel drives. Unlocks the blueprint for the BOR Ray Kha'ak Hybrid Projector.</t>
+    <t id="200">Boso Ta</t>
+    <t id="201">New research: Kha'ak Hybrid Asgard Battery</t>
+    <t id="202">I have spent many hours studying the Ravager wreckage from the incursions, and I believe I now understand how the Kha'ak keep their beam emitters from overheating! Combined with the Asgard main battery reactors, the result could be formidable. The research is ready for you at our HQ. Please take a look at the research screen when you have a moment.</t>
+    <t id="211">New research: Kha'ak Hybrid Ray Projector</t>
+    <t id="212">The Ravager emitter cores are truly fascinating! I am confident that our own Boron technology can be persuaded to accommodate them, and the Ray would gain considerable reach and strength. The research is ready for you at our HQ. Please take a look at the research screen when you have a moment.</t>
+    <t id="21">ARG Behemoth Xenon Hybrid Battery</t>
+    <t id="22">"Every Xenon wreck we recovered after the crisis inspired me. Most of what I saw was unsettling. Some of it was brilliant."\n\nInspired by salvaged Xenon focusing arrays, Boso Ta fused them with the Behemoth's twin-barrelled main battery. The hybrid fires tighter, harder-hitting bolts at a far higher rate and over a longer reach, and runs cooler while doing so. They glow with the unmistakable red of Xenon weaponry, a sight that still makes veteran Argon crews flinch.</t>
+    <t id="31">PAR Odysseus Xenon Hybrid Battery</t>
+    <t id="32">"The Xenon plasma chambers are crude, but they contain an extraordinary amount of energy. Crude can be refined."\n\nWith Xenon plasma containment grafted onto its firing chambers, the Odysseus main battery cycles faster, sheds its heat more readily and strikes with far greater force at an even longer range. Paranid engineers insist the design is a purely Paranid refinement. Boso Ta has politely chosen not to correct them.</t>
+    <t id="41">SPL Rattlesnake Xenon Hybrid Battery</t>
+    <t id="42">"I had expected the Split to refuse alien technology. Instead, they asked how soon they could have it."\n\nThe Rattlesnake main battery now carries Xenon energy routing integrated into its rapid-fire coils. It fires red Xenon-style bolts faster, with greater force and a slightly longer reach. Few weapons in any arsenal can match its sustained fire.</t>
+    <t id="121">Xenon Hybrid Behemoth Battery</t>
+    <t id="122">"The Xenon never stop adapting. Perhaps, for once, we should be inspired by them." Boso Ta wishes to fuse Xenon targeting and focusing technology with the Behemoth main battery. Unlocks the blueprint for the ARG Behemoth Xenon Hybrid Battery.</t>
+    <t id="131">Xenon Hybrid Odysseus Battery</t>
+    <t id="132">"The Paranid have always valued precision. The Xenon value only results. I believe both can be satisfied." Boso Ta wants to graft Xenon plasma containment onto the Odysseus main battery's firing chambers. Unlocks the blueprint for the PAR Odysseus Xenon Hybrid Battery.</t>
+    <t id="141">Xenon Hybrid Rattlesnake Battery</t>
+    <t id="142">"The Split will not care where the technology comes from, only that it hits harder. I find that... refreshingly simple." Boso Ta proposes to integrate Xenon energy routing into the Rattlesnake main battery. Unlocks the blueprint for the SPL Rattlesnake Xenon Hybrid Battery.</t>
+    <t id="221">New research: Xenon Hybrid Behemoth Battery</t>
+    <t id="222">The wrecks from the crisis keep inspiring me, Captain! I believe the Behemoth main battery could benefit from a little Xenon focus. The research is ready for you at our HQ. Please take a look at the research screen when you have a moment.</t>
+    <t id="231">New research: Xenon Hybrid Odysseus Battery</t>
+    <t id="232">Captain, Xenon plasma containment and the Odysseus main battery: an unlikely pairing, but a promising one! The research is ready for you at our HQ whenever you are.</t>
+    <t id="241">New research: Xenon Hybrid Rattlesnake Battery</t>
+    <t id="242">I think the Split will be delighted, Captain. Xenon energy routing could make the Rattlesnake main battery truly fearsome. You will find the research waiting for you at our HQ.</t>
+    <t id="51">TEL Phoenix Xenon Hybrid Battery</t>
+    <t id="52">"The Teladi were the first to ask for a share of the salvage rights. I suspect they were also the first to understand what it was worth."\n\nWith Xenon energy compression fused into its charge chambers, the Phoenix main battery fires faster, reloads sooner, runs cooler and hits more than twice as hard over a longer reach. Its red, Xenon-style bolts no longer cling to their target; Boso Ta judged the effect an unnecessary expense. Teladi accountants describe the weapon as an excellent investment. Their enemies describe it less kindly.</t>
+    <t id="151">Xenon Hybrid Phoenix Battery</t>
+    <t id="152">"The Teladi asked me whether Xenon technology would be expensive. I told them it would be very profitable." Boso Ta wants to fuse Xenon energy compression with the Phoenix main battery's charge chambers. Unlocks the blueprint for the TEL Phoenix Xenon Hybrid Battery.</t>
+    <t id="251">New research: Xenon Hybrid Phoenix Battery</t>
+    <t id="252">Captain, the Teladi will be pleased: Xenon energy compression could make the Phoenix main battery far more profitable to use, if a weapon can be called profitable! The research is ready for you at our HQ.</t>
+  </page>
+</language>

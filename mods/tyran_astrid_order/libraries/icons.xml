@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Merged into the game's icon list. If the icon ever shows up blank, delete this file: the mod then uses a vanilla icon. -->
+<icons>
+  <icon name="tyran_astrid_order_icon" texture="extensions\tyran_astrid_order\assets\tyran_astrid_order_icon.dds" height="64" width="64"></icon>
+</icons>

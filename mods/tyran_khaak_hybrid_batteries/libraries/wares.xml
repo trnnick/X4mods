@@ -1,0 +1,180 @@
+<?xml version="1.0" encoding="utf-8"?>
+<diff>
+  <add sel="/wares">
+    <!-- Owner "ownerless" (same as the Erlking battery) keeps NPC factions from selling or equipping these. -->
+    <ware id="weapon_atf_xl_battleship_khb_mk1" name="{72400,1}" description="{72400,2}" group="weapons" transport="equipment" volume="1" tags="equipment nocustomgamestart nodiplomacyblueprint weapon">
+      <price min="9987922" average="11097691" max="12207461" />
+      <production time="10" amount="1" method="default" name="{20206,901}">
+        <primary>
+          <ware ware="computronicsubstrate" amount="503" />
+          <ware ware="energycells" amount="17340" />
+          <ware ware="metallicmicrolattice" amount="5549" />
+          <ware ware="siliconcarbide" amount="589" />
+        </primary>
+      </production>
+      <component ref="weapon_atf_xl_battleship_khb_mk1_macro" />
+      <restriction licence="capitalequipment" />
+      <use threshold="0" />
+      <owner faction="ownerless" />
+    </ware>
+    <ware id="weapon_bor_l_beam_khb_mk1" name="{72400,11}" description="{72400,12}" group="weapons" transport="equipment" volume="1" tags="equipment nocustomgamestart nodiplomacyblueprint weapon">
+      <price min="1012826" average="1125362" max="1237898" />
+      <production time="10" amount="1" method="default" name="{20206,801}">
+        <primary>
+          <ware ware="advancedelectronics" amount="256" />
+          <ware ware="energycells" amount="8934" />
+          <ware ware="weaponcomponents" amount="260" />
+        </primary>
+      </production>
+      <component ref="weapon_bor_l_beam_khb_mk1_macro" />
+      <restriction licence="capitalequipment" />
+      <use threshold="0" />
+      <owner faction="ownerless" />
+    </ware>
+
+    <ware id="weapon_arg_l_destroyer_khb_mk1" name="{72400,21}" description="{72400,22}" group="weapons" transport="equipment" volume="1" tags="equipment nocustomgamestart nodiplomacyblueprint weapon">
+      <price min="1505777" average="1673086" max="1840394" />
+      <production time="10" amount="1" method="default" name="{20206,101}">
+        <primary>
+          <ware ware="advancedelectronics" amount="380" />
+          <ware ware="energycells" amount="3450" />
+          <ware ware="weaponcomponents" amount="386" />
+        </primary>
+      </production>
+      <component ref="weapon_arg_l_destroyer_khb_mk1_macro" />
+      <restriction licence="capitalequipment" />
+      <use threshold="0" />
+      <owner faction="ownerless" />
+    </ware>
+    <ware id="weapon_par_l_destroyer_khb_mk1" name="{72400,31}" description="{72400,32}" group="weapons" transport="equipment" volume="1" tags="equipment nocustomgamestart nodiplomacyblueprint weapon">
+      <price min="1325633" average="1472926" max="1620218" />
+      <production time="10" amount="1" method="default" name="{20206,101}">
+        <primary>
+          <ware ware="advancedelectronics" amount="335" />
+          <ware ware="energycells" amount="3037" />
+          <ware ware="weaponcomponents" amount="341" />
+        </primary>
+      </production>
+      <component ref="weapon_par_l_destroyer_khb_mk1_macro" />
+      <restriction licence="capitalequipment" />
+      <use threshold="0" />
+      <owner faction="ownerless" />
+    </ware>
+    <ware id="weapon_spl_l_destroyer_khb_mk1" name="{72400,41}" description="{72400,42}" group="weapons" transport="equipment" volume="1" tags="equipment nocustomgamestart nodiplomacyblueprint weapon">
+      <price min="1602628" average="1780698" max="1958768" />
+      <production time="10" amount="1" method="default" name="{20206,101}">
+        <primary>
+          <ware ware="advancedelectronics" amount="406" />
+          <ware ware="energycells" amount="3672" />
+          <ware ware="weaponcomponents" amount="412" />
+        </primary>
+      </production>
+      <component ref="weapon_spl_l_destroyer_khb_mk1_macro" />
+      <restriction licence="capitalequipment" />
+      <use threshold="0" />
+      <owner faction="ownerless" />
+    </ware>
+
+    <ware id="weapon_tel_l_destroyer_khb_mk1" name="{72400,51}" description="{72400,52}" group="weapons" transport="equipment" volume="1" tags="equipment nocustomgamestart nodiplomacyblueprint weapon">
+      <price min="1145813" average="1273126" max="1400438" />
+      <production time="10" amount="1" method="default" name="{20206,101}">
+        <primary>
+          <ware ware="advancedelectronics" amount="289" />
+          <ware ware="energycells" amount="2626" />
+          <ware ware="weaponcomponents" amount="294" />
+        </primary>
+      </production>
+      <component ref="weapon_tel_l_destroyer_khb_mk1_macro" />
+      <restriction licence="capitalequipment" />
+      <use threshold="0" />
+      <owner faction="ownerless" />
+    </ware>
+
+    <!-- Research entries stay hidden until md/khaak_hybrid_batteries.xml reveals them. Placed after Fleet-Wide Sensor Analytics (research_xenon_crisis_01). -->
+    <ware id="research_khb_battery_atf" name="{72400,101}" description="{72400,102}" transport="research" volume="1" tags="nocustomgamestart research" sortorder="611">
+      <price min="1" average="1" max="1" />
+      <research time="650">
+        <primary>
+          <ware ware="computronicsubstrate" amount="500" />
+          <ware ware="energycells" amount="20000" />
+          <ware ware="metallicmicrolattice" amount="3000" />
+          <ware ware="nividium" amount="2000" />
+          <ware ware="siliconcarbide" amount="500" />
+        </primary>
+        <research>
+          <ware ware="research_xenon_crisis_01" />
+        </research>
+      </research>
+    </ware>
+    <ware id="research_khb_battery_bor" name="{72400,111}" description="{72400,112}" transport="research" volume="1" tags="nocustomgamestart research" sortorder="612">
+      <price min="1" average="1" max="1" />
+      <research time="550">
+        <primary>
+          <ware ware="advancedelectronics" amount="600" />
+          <ware ware="energycells" amount="20000" />
+          <ware ware="nividium" amount="2000" />
+          <ware ware="weaponcomponents" amount="300" />
+        </primary>
+        <research>
+          <ware ware="research_xenon_crisis_01" />
+        </research>
+      </research>
+    </ware>
+    <ware id="research_khb_battery_arg" name="{72400,121}" description="{72400,122}" transport="research" volume="1" tags="nocustomgamestart research" sortorder="613">
+      <price min="1" average="1" max="1" />
+      <research time="500">
+        <primary>
+          <ware ware="advancedelectronics" amount="600" />
+          <ware ware="energycells" amount="20000" />
+          <ware ware="nividium" amount="2000" />
+          <ware ware="weaponcomponents" amount="400" />
+        </primary>
+        <research>
+          <ware ware="research_xenon_crisis_01" />
+        </research>
+      </research>
+    </ware>
+    <ware id="research_khb_battery_par" name="{72400,131}" description="{72400,132}" transport="research" volume="1" tags="nocustomgamestart research" sortorder="614">
+      <price min="1" average="1" max="1" />
+      <research time="600">
+        <primary>
+          <ware ware="advancedelectronics" amount="700" />
+          <ware ware="energycells" amount="20000" />
+          <ware ware="nividium" amount="2000" />
+          <ware ware="weaponcomponents" amount="300" />
+        </primary>
+        <research>
+          <ware ware="research_xenon_crisis_01" />
+        </research>
+      </research>
+    </ware>
+    <ware id="research_khb_battery_spl" name="{72400,141}" description="{72400,142}" transport="research" volume="1" tags="nocustomgamestart research" sortorder="615">
+      <price min="1" average="1" max="1" />
+      <research time="550">
+        <primary>
+          <ware ware="advancedelectronics" amount="600" />
+          <ware ware="energycells" amount="20000" />
+          <ware ware="nividium" amount="2000" />
+          <ware ware="weaponcomponents" amount="400" />
+        </primary>
+        <research>
+          <ware ware="research_xenon_crisis_01" />
+        </research>
+      </research>
+    </ware>
+    <ware id="research_khb_battery_tel" name="{72400,151}" description="{72400,152}" transport="research" volume="1" tags="nocustomgamestart research" sortorder="616">
+      <price min="1" average="1" max="1" />
+      <research time="550">
+        <primary>
+          <ware ware="advancedelectronics" amount="600" />
+          <ware ware="energycells" amount="20000" />
+          <ware ware="nividium" amount="2000" />
+          <ware ware="weaponcomponents" amount="350" />
+        </primary>
+        <research>
+          <ware ware="research_xenon_crisis_01" />
+        </research>
+      </research>
+    </ware>
+  </add>
+</diff>

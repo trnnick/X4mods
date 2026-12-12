@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<diff>
+  <add sel="/groups">
+    <group name="raider_invasions_xen_pe">
+      <select macro="ship_xen_m_corvette_02_a_macro" weight="100"/>
+    </group>
+    <!-- vanilla sca_pirate_s ships, reweighted: 80% Teladi fighter, 10% Argon scout, 10% Teladi scout (a/b variants split evenly) -->
+    <group name="raider_invasions_sca_s">
+      <select macro="ship_tel_s_fighter_01_a_macro" weight="40"/>
+      <select macro="ship_tel_s_fighter_01_b_macro" weight="40"/>
+      <select macro="ship_arg_s_scout_01_a_macro" weight="5"/>
+      <select macro="ship_arg_s_scout_01_b_macro" weight="5"/>
+      <select macro="ship_tel_s_scout_01_a_macro" weight="5"/>
+      <select macro="ship_tel_s_scout_01_b_macro" weight="5"/>
+    </group>
+  </add>
+</diff>

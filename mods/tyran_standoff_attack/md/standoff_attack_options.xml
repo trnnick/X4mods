@@ -1,0 +1,391 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Standoff Attack settings, shown under Extension Options via SirNukes' Simple_Menu_Options API.
+  Values live in player.entity.$StandoffSettings (saved with the game), which the order reads.
+
+  Written against sn_mod_support_apis md/simple_menu_options.xml: only 'button' (on/off,
+  0/1) and 'slidercell' (args min/max/step/suffix) exist; the callback gets
+  event.param.$id / $value and is also called once at registration with the stored value.
+  The defaults below apply whether or not the menu registers.
+-->
+<mdscript name="StandoffAttackOptions" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="md.xsd">
+  <cues>
+
+    <!-- Fill in any missing setting with its default (new game, old save, new option) -->
+    <library name="Ensure_Defaults">
+      <actions>
+        <!-- Settings live on the player entity (the galaxy object can't hold custom
+             variables). It can be missing very early during loading; then do nothing. -->
+        <set_value name="$s" exact="null"/>
+        <do_if value="player.entity.exists">
+        <do_if value="not @player.entity.$StandoffSettings">
+          <set_value name="player.entity.$StandoffSettings" exact="table[]"/>
+        </do_if>
+        <set_value name="$s" exact="player.entity.$StandoffSettings"/>
+        <do_if value="not $s.$rangefraction?">
+          <set_value name="$s.$rangefraction" exact="0.75"/>
+        </do_if>
+        <do_if value="not $s.$countmodulesize?">
+          <set_value name="$s.$countmodulesize" exact="false"/>
+        </do_if>
+        <do_if value="not $s.$countownhull?">
+          <set_value name="$s.$countownhull" exact="false"/>
+        </do_if>
+        <do_if value="not $s.$distancemode?">
+          <set_value name="$s.$distancemode" exact="'centre'"/>
+        </do_if>
+        <do_if value="not $s.$rangebasis?">
+          <set_value name="$s.$rangebasis" exact="'main'"/>
+        </do_if>
+        <do_if value="not $s.$propagate?">
+          <set_value name="$s.$propagate" exact="true"/>
+        </do_if>
+        <do_if value="not $s.$spreadstep?">
+          <set_value name="$s.$spreadstep" exact="25"/>
+        </do_if>
+        <do_if value="not $s.$engageothers?">
+          <set_value name="$s.$engageothers" exact="true"/>
+        </do_if>
+        <do_if value="not $s.$traveltime?">
+          <set_value name="$s.$traveltime" exact="60s"/>
+        </do_if>
+        <do_if value="not $s.$planebias?">
+          <set_value name="$s.$planebias" exact="true"/>
+        </do_if>
+        <do_if value="not $s.$usepark?">
+          <set_value name="$s.$usepark" exact="true"/>
+        </do_if>
+        <do_if value="not $s.$parkdist?">
+          <set_value name="$s.$parkdist" exact="20000"/>
+        </do_if>
+        <do_if value="not $s.$modcap?">
+          <set_value name="$s.$modcap" exact="10"/>
+        </do_if>
+        <do_if value="not $s.$includedefence?">
+          <set_value name="$s.$includedefence" exact="false"/>
+        </do_if>
+        <do_if value="not $s.$holdclear?">
+          <set_value name="$s.$holdclear" exact="true"/>
+        </do_if>
+        <do_if value="not $s.$debug?">
+          <set_value name="$s.$debug" exact="0"/>
+        </do_if>
+        <do_if value="not $s.$debugfileonly?">
+          <set_value name="$s.$debugfileonly" exact="false"/>
+        </do_if>
+        </do_if>
+      </actions>
+    </library>
+
+    <!-- Two toggles -> distance mode used by the geometry:
+           module size off, own hull off : 'centre'  (ship centre to module centre)
+           module size on,  own hull off : 'surface' (ship centre to module surface)
+           module size on,  own hull on  : 'hull'    (hull to hull)
+           module size off, own hull on  : 'ownhull' (own hull to module centre) -->
+    <library name="Derive_Distance_Mode">
+      <actions>
+        <set_value name="$s" exact="@player.entity.$StandoffSettings"/>
+        <do_if value="$s">
+          <do_if value="$s.$countmodulesize and $s.$countownhull">
+            <set_value name="$s.$distancemode" exact="'hull'"/>
+          </do_if>
+          <do_elseif value="$s.$countmodulesize">
+            <set_value name="$s.$distancemode" exact="'surface'"/>
+          </do_elseif>
+          <do_elseif value="$s.$countownhull">
+            <set_value name="$s.$distancemode" exact="'ownhull'"/>
+          </do_elseif>
+          <do_else>
+            <set_value name="$s.$distancemode" exact="'centre'"/>
+          </do_else>
+        </do_if>
+      </actions>
+    </library>
+
+    <cue name="Init_Settings" instantiate="true">
+      <conditions>
+        <check_any>
+          <event_game_started/>
+          <event_game_loaded/>
+        </check_any>
+      </conditions>
+      <actions>
+        <include_actions ref="Ensure_Defaults"/>
+        <!-- Option values come only from the options API's callback, which it calls with the
+             stored value when it registers (after the save has loaded) and on every change. The
+             MD-side copies (the API's table, the userdata helper's cache) are restored from the
+             savegame and must not be read here. -->
+        <!-- Session separator in the dedicated log (needs the -scriptlogfiles start parameter) -->
+        <debug_to_file name="'standoff.log'" directory="'standoff'" append="false" output="false" text="'==================== Standoff Attack 2.1.7 (build 25) - session start at game time %1 ===================='.[player.age]"/>
+      </actions>
+    </cue>
+
+    <!-- Register the options (re-run whenever the API reloads, e.g. on game load) -->
+    <cue name="Register_Options" instantiate="true">
+      <conditions>
+        <event_cue_signalled cue="md.Simple_Menu_Options.Reloaded"/>
+      </conditions>
+      <actions>
+        <include_actions ref="Ensure_Defaults"/>
+
+        <signal_cue_instantly cue="md.Simple_Menu_Options.Register_Option" param="table[
+          $category  = {90417,100},
+          $id        = 'standoff_rangefraction',
+          $name      = {90417,101},
+          $mouseover = {90417,102},
+          $default   = 75,
+          $type      = 'slidercell',
+          $args      = table[$min = 30, $max = 100, $step = 5, $suffix = '%'],
+          $callback  = On_Option_Changed
+        ]"/>
+
+        <signal_cue_instantly cue="md.Simple_Menu_Options.Register_Option" param="table[
+          $category  = {90417,100},
+          $id        = 'standoff_countmodulesize',
+          $name      = {90417,103},
+          $mouseover = {90417,104},
+          $default   = 0,
+          $type      = 'button',
+          $callback  = On_Option_Changed
+        ]"/>
+
+        <signal_cue_instantly cue="md.Simple_Menu_Options.Register_Option" param="table[
+          $category  = {90417,100},
+          $id        = 'standoff_countownhull',
+          $name      = {90417,105},
+          $mouseover = {90417,106},
+          $default   = 0,
+          $type      = 'button',
+          $callback  = On_Option_Changed
+        ]"/>
+
+        <signal_cue_instantly cue="md.Simple_Menu_Options.Register_Option" param="table[
+          $category  = {90417,100},
+          $id        = 'standoff_rangebasis',
+          $name      = {90417,108},
+          $mouseover = {90417,109},
+          $default   = 1,
+          $type      = 'slidercell',
+          $args      = table[$min = 1, $max = 4, $step = 1],
+          $callback  = On_Option_Changed
+        ]"/>
+
+        <signal_cue_instantly cue="md.Simple_Menu_Options.Register_Option" param="table[
+          $category  = {90417,100},
+          $id        = 'standoff_propagate',
+          $name      = {90417,113},
+          $mouseover = {90417,114},
+          $default   = 1,
+          $type      = 'button',
+          $callback  = On_Option_Changed
+        ]"/>
+
+        <signal_cue_instantly cue="md.Simple_Menu_Options.Register_Option" param="table[
+          $category  = {90417,100},
+          $id        = 'standoff_includedefence',
+          $name      = {90417,127},
+          $mouseover = {90417,128},
+          $default   = 0,
+          $type      = 'button',
+          $callback  = On_Option_Changed
+        ]"/>
+
+        <signal_cue_instantly cue="md.Simple_Menu_Options.Register_Option" param="table[
+          $category  = {90417,100},
+          $id        = 'standoff_holdclear',
+          $name      = {90417,129},
+          $mouseover = {90417,130},
+          $default   = 1,
+          $type      = 'button',
+          $callback  = On_Option_Changed
+        ]"/>
+
+        <signal_cue_instantly cue="md.Simple_Menu_Options.Register_Option" param="table[
+          $category  = {90417,100},
+          $id        = 'standoff_spreadstep',
+          $name      = {90417,115},
+          $mouseover = {90417,116},
+          $default   = 25,
+          $type      = 'slidercell',
+          $args      = table[$min = 0, $max = 60, $step = 5, $suffix = '°'],
+          $callback  = On_Option_Changed
+        ]"/>
+
+        <signal_cue_instantly cue="md.Simple_Menu_Options.Register_Option" param="table[
+          $category  = {90417,100},
+          $id        = 'standoff_engageothers',
+          $name      = {90417,117},
+          $mouseover = {90417,118},
+          $default   = 1,
+          $type      = 'button',
+          $callback  = On_Option_Changed
+        ]"/>
+
+        <signal_cue_instantly cue="md.Simple_Menu_Options.Register_Option" param="table[
+          $category  = {90417,100},
+          $id        = 'standoff_traveltime',
+          $name      = {90417,119},
+          $mouseover = {90417,120},
+          $default   = 60,
+          $type      = 'slidercell',
+          $args      = table[$min = 0, $max = 300, $step = 10, $suffix = ' s'],
+          $callback  = On_Option_Changed
+        ]"/>
+
+        <signal_cue_instantly cue="md.Simple_Menu_Options.Register_Option" param="table[
+          $category  = {90417,100},
+          $id        = 'standoff_planebias',
+          $name      = {90417,123},
+          $mouseover = {90417,124},
+          $default   = 1,
+          $type      = 'button',
+          $callback  = On_Option_Changed
+        ]"/>
+
+
+        <signal_cue_instantly cue="md.Simple_Menu_Options.Register_Option" param="table[
+          $category  = {90417,100},
+          $id        = 'standoff_usepark',
+          $name      = {90417,135},
+          $mouseover = {90417,136},
+          $default   = 1,
+          $type      = 'button',
+          $callback  = On_Option_Changed
+        ]"/>
+
+        <signal_cue_instantly cue="md.Simple_Menu_Options.Register_Option" param="table[
+          $category  = {90417,100},
+          $id        = 'standoff_parkdist',
+          $name      = {90417,131},
+          $mouseover = {90417,132},
+          $default   = 20,
+          $type      = 'slidercell',
+          $args      = table[$min = 10, $max = 60, $step = 5, $suffix = ' km'],
+          $callback  = On_Option_Changed
+        ]"/>
+
+        <signal_cue_instantly cue="md.Simple_Menu_Options.Register_Option" param="table[
+          $category  = {90417,100},
+          $id        = 'standoff_modcap',
+          $name      = {90417,133},
+          $mouseover = {90417,134},
+          $default   = 10,
+          $type      = 'slidercell',
+          $args      = table[$min = 5, $max = 30, $step = 5],
+          $callback  = On_Option_Changed
+        ]"/>
+
+        <signal_cue_instantly cue="md.Simple_Menu_Options.Register_Option" param="table[
+          $category  = {90417,100},
+          $id        = 'standoff_debug',
+          $name      = {90417,121},
+          $mouseover = {90417,122},
+          $default   = 0,
+          $type      = 'slidercell',
+          $args      = table[$min = 0, $max = 2, $step = 1],
+          $callback  = On_Option_Changed
+        ]"/>
+
+        <signal_cue_instantly cue="md.Simple_Menu_Options.Register_Option" param="table[
+          $category  = {90417,100},
+          $id        = 'standoff_debugfileonly',
+          $name      = {90417,137},
+          $mouseover = {90417,138},
+          $default   = 0,
+          $type      = 'button',
+          $callback  = On_Option_Changed
+        ]"/>
+      </actions>
+    </cue>
+
+    <!-- Store a changed (or initially loaded) option value -->
+    <cue name="On_Option_Changed" instantiate="true">
+      <conditions>
+        <event_cue_signalled/>
+      </conditions>
+      <actions>
+        <include_actions ref="Ensure_Defaults"/>
+        <set_value name="$s" exact="@player.entity.$StandoffSettings"/>
+        <!-- If the player entity isn't there yet (very early in loading), skip; the API
+             calls this again with the stored value on its next registration. -->
+        <do_if value="$s">
+        <set_value name="$id" exact="event.param.$id"/>
+        <set_value name="$v" exact="event.param.$value"/>
+
+        <do_if value="$id == 'standoff_countmodulesize'">
+          <set_value name="$s.$countmodulesize" exact="$v != 0 and $v != false"/>
+          <include_actions ref="Derive_Distance_Mode"/>
+        </do_if>
+        <do_elseif value="$id == 'standoff_countownhull'">
+          <set_value name="$s.$countownhull" exact="$v != 0 and $v != false"/>
+          <include_actions ref="Derive_Distance_Mode"/>
+        </do_elseif>
+        <!-- Range basis slider 1..4 (value arrives as a float):
+             1 main batteries longest, 2 main batteries shortest, 3 all weapons longest,
+             4 all weapons shortest -->
+        <do_elseif value="$id == 'standoff_rangebasis'">
+          <do_if value="$v lt 1.5">
+            <set_value name="$s.$rangebasis" exact="'main'"/>
+          </do_if>
+          <do_elseif value="$v lt 2.5">
+            <set_value name="$s.$rangebasis" exact="'mainshort'"/>
+          </do_elseif>
+          <do_elseif value="$v lt 3.5">
+            <set_value name="$s.$rangebasis" exact="'longest'"/>
+          </do_elseif>
+          <do_else>
+            <set_value name="$s.$rangebasis" exact="'shortest'"/>
+          </do_else>
+        </do_elseif>
+        <do_elseif value="$id == 'standoff_rangefraction'">
+          <set_value name="$s.$rangefraction" exact="$v / 100.0"/>
+        </do_elseif>
+        <do_elseif value="$id == 'standoff_spreadstep'">
+          <!-- plain degrees: the 1deg literal does not convert in arithmetic -->
+          <set_value name="$s.$spreadstep" exact="$v"/>
+        </do_elseif>
+        <do_elseif value="$id == 'standoff_traveltime'">
+          <set_value name="$s.$traveltime" exact="$v * 1s"/>
+        </do_elseif>
+        <do_elseif value="$id == 'standoff_propagate'">
+          <set_value name="$s.$propagate" exact="$v != 0 and $v != false"/>
+        </do_elseif>
+        <do_elseif value="$id == 'standoff_engageothers'">
+          <set_value name="$s.$engageothers" exact="$v != 0 and $v != false"/>
+        </do_elseif>
+        <do_elseif value="$id == 'standoff_planebias'">
+          <set_value name="$s.$planebias" exact="$v != 0 and $v != false"/>
+        </do_elseif>
+        <do_elseif value="$id == 'standoff_includedefence'">
+          <set_value name="$s.$includedefence" exact="$v != 0 and $v != false"/>
+        </do_elseif>
+        <do_elseif value="$id == 'standoff_holdclear'">
+          <set_value name="$s.$holdclear" exact="$v != 0 and $v != false"/>
+        </do_elseif>
+        <do_elseif value="$id == 'standoff_usepark'">
+          <set_value name="$s.$usepark" exact="$v != 0 and $v != false"/>
+        </do_elseif>
+        <do_elseif value="$id == 'standoff_parkdist'">
+          <set_value name="$s.$parkdist" exact="$v * 1000"/>
+        </do_elseif>
+        <do_elseif value="$id == 'standoff_modcap'">
+          <set_value name="$s.$modcap" exact="($v + 0.5)i"/>
+        </do_elseif>
+        <do_elseif value="$id == 'standoff_debug'">
+          <!-- 0 off, 1 events, 2 verbose -->
+          <set_value name="$s.$debug" exact="($v + 0.5)i"/>
+        </do_elseif>
+        <do_elseif value="$id == 'standoff_debugfileonly'">
+          <!-- on: debug lines go only to logs/standoff/standoff.log, not the main debug log -->
+          <set_value name="$s.$debugfileonly" exact="$v != 0 and $v != false"/>
+        </do_elseif>
+
+        <do_if value="@$s.$debug ge 1">
+          <debug_to_file name="'standoff.log'" directory="'standoff'" output="not @player.entity.$StandoffSettings.$debugfileonly" text="'[%1] [Standoff] option %2 = %3'.[player.age, $id, $v]"/>
+        </do_if>
+        </do_if>
+      </actions>
+    </cue>
+
+  </cues>
+</mdscript>

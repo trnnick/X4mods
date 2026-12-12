@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<macros>
+  <!-- Ray Kha'ak Hybrid beam.
+       Overrides: range 12000; damage 19800 (60% of 33000, i.e. 30% of the Ravager's 66000), shields and hull; reload 7.3 (Asgard);
+       speed 30000 and angle 0.4 (Ravager); travel-drive disruption removed; Ravager sounds and beam visuals.
+       Vanilla Ray kept: lifetime 4, chargetime 4 + charge behaviour, heat 2550, icon. -->
+  <macro name="bullet_khb_bor_l_beam_mk1_macro" class="bullet">
+    <component ref="bullet_khb_bor_l_beam_mk1" />
+    <properties>
+      <bullet speed="30000" lifetime="4" range="12000" amount="1" barrelamount="1" icon="weapon_beam_mk1" angle="0.4" maxhits="1" ricochet="0" restitution="1" scale="1" attach="1" chargetime="4" heatwhilecharging="0" requirefullcharge="1" firewhenfullcharge="1" forcecooldownaftershot="1" />
+      <heat value="2550" />
+      <reload time="7.3" />
+      <damage value="19800" shielddisruption="10" repair="0" />
+      <effects>
+        <bigobjectimpact inside="khb_impact_bor" ref="khb_impact_bor" />
+        <impact inside="khb_impact_bor" ref="khb_impact_bor" />
+        <launch ref="muzzle_kha_l_destroyer_01_mk1" />
+      </effects>
+      <sounds>
+        <firing ref="weapon_kha_l_beam_01_mk1_loop" />
+      </sounds>
+      <weapon system="weapon_standard" />
+    </properties>
+  </macro>
+</macros>

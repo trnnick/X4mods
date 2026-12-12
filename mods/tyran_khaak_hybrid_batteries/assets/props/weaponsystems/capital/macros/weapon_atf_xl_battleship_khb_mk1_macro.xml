@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<macros>
+  <!-- Vanilla Asgard battery model (fits the Asgard's XL slot), with Ravager cooling, effects and sounds. -->
+  <macro name="weapon_atf_xl_battleship_khb_mk1_macro" class="weapon">
+    <component ref="weapon_atf_xl_battleship_01_mk1" />
+    <properties>
+      <identification name="{72400,1}" makerrace="terran" description="{72400,2}" mk="1" />
+      <bullet class="bullet_khb_atf_xl_beam_mk1_macro" />
+      <heat overheat="15000" cooldelay="2" overheatcooldelay="2" coolrate="1000" reenable="1" />
+      <hull max="10000" integrated="1" />
+      <effects>
+        <firing stop="stopshooting_kha_l_destroyer_01_mk1" />
+      </effects>
+      <sounds>
+        <firing ref="weapon_kha_l_beam_01_mk1_charge" />
+      </sounds>
+    </properties>
+  </macro>
+</macros>

@@ -1,0 +1,152 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  lib.standoff.path
+  =================
+  Returns the first leg of a path from $from to $to that stays outside every shell
+  (sphere centre $centres.{i}, radius $req.{i}; the same shells lib.standoff.position
+  plans with: standoff shells for live modules, clearance shells for wrecks).
+
+  1. Escape: if $from is inside a shell, the waypoint is the nearest point outside all.
+  2. Direct: if the straight leg $from -> $to enters no shell, the waypoint is $to.
+  3. Detour: otherwise take the FIRST shell the leg enters, put a waypoint beside it
+     (closest point of the leg to its centre, pushed out to $margin x its radius, then
+     clear of all other shells), and test the leg to that waypoint the same way.
+  The caller flies only this first leg and re-plans, so the ship works its way around.
+  All positions in the same space as $centres. Vector maths per component (X4 cannot
+  subtract positions).
+
+  Returns table[$waypoint, $mode]  ($mode: 'direct', 'detour' or 'escape').
+-->
+<aiscript name="lib.standoff.path" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="aiscripts.xsd" version="1">
+  <params>
+    <param name="from"/>
+    <param name="to"/>
+    <param name="centres"/>
+    <param name="req"/>
+    <param name="tolerance" default="50"/>
+    <param name="margin" default="1.15"/>
+    <param name="maxsteps" default="8"/>
+  </params>
+  <attention min="unknown">
+    <actions>
+      <set_value name="$A" exact="$from"/>
+
+      <!-- 1. Escape -->
+      <set_value name="$inside" exact="false"/>
+      <do_all exact="$centres.count" counter="$i">
+        <set_value name="$dx" exact="$A.x - $centres.{$i}.x"/>
+        <set_value name="$dy" exact="$A.y - $centres.{$i}.y"/>
+        <set_value name="$dz" exact="$A.z - $centres.{$i}.z"/>
+        <do_if value="sqrt($dx * $dx + $dy * $dy + $dz * $dz) lt $req.{$i} - $tolerance">
+          <set_value name="$inside" exact="true"/>
+          <break/>
+        </do_if>
+      </do_all>
+      <do_if value="$inside">
+        <set_value name="$W" exact="$A"/>
+        <do_all exact="6" counter="$pass">
+          <set_value name="$moved" exact="false"/>
+          <do_all exact="$centres.count" counter="$i">
+            <set_value name="$c" exact="$centres.{$i}"/>
+            <set_value name="$dx" exact="$W.x - $c.x"/>
+            <set_value name="$dy" exact="$W.y - $c.y"/>
+            <set_value name="$dz" exact="$W.z - $c.z"/>
+            <set_value name="$len" exact="sqrt($dx * $dx + $dy * $dy + $dz * $dz)"/>
+            <do_if value="$len lt $req.{$i}">
+              <do_if value="$len lt 1">
+                <set_value name="$dx" exact="0"/>
+                <set_value name="$dy" exact="1"/>
+                <set_value name="$dz" exact="0"/>
+                <set_value name="$len" exact="1"/>
+              </do_if>
+              <set_value name="$s" exact="($req.{$i} * 1.05) / $len"/>
+              <set_value name="$W" exact="position.[$c.x + $dx * $s, $c.y + $dy * $s, $c.z + $dz * $s]"/>
+              <set_value name="$moved" exact="true"/>
+            </do_if>
+          </do_all>
+          <do_if value="not $moved">
+            <break/>
+          </do_if>
+        </do_all>
+        <return value="table[$waypoint = $W, $mode = 'escape']"/>
+      </do_if>
+
+      <!-- 2./3. Direct leg, or detour around the first shell it enters -->
+      <set_value name="$T" exact="$to"/>
+      <set_value name="$mode" exact="'direct'"/>
+      <do_all exact="$maxsteps" counter="$step">
+        <set_value name="$abx" exact="$T.x - $A.x"/>
+        <set_value name="$aby" exact="$T.y - $A.y"/>
+        <set_value name="$abz" exact="$T.z - $A.z"/>
+        <set_value name="$ab2" exact="$abx * $abx + $aby * $aby + $abz * $abz"/>
+        <do_if value="$ab2 lt 1">
+          <break/>
+        </do_if>
+
+        <!-- First violation along the leg (smallest t) -->
+        <set_value name="$hit" exact="0"/>
+        <set_value name="$hitt" exact="2"/>
+        <do_all exact="$centres.count" counter="$i">
+          <set_value name="$c" exact="$centres.{$i}"/>
+          <set_value name="$t" exact="(($c.x - $A.x) * $abx + ($c.y - $A.y) * $aby + ($c.z - $A.z) * $abz) / $ab2"/>
+          <set_value name="$t" exact="[[$t, 0.0].max, 1.0].min"/>
+          <set_value name="$qx" exact="$A.x + $abx * $t - $c.x"/>
+          <set_value name="$qy" exact="$A.y + $aby * $t - $c.y"/>
+          <set_value name="$qz" exact="$A.z + $abz * $t - $c.z"/>
+          <do_if value="sqrt($qx * $qx + $qy * $qy + $qz * $qz) lt $req.{$i} - $tolerance and $t lt $hitt">
+            <set_value name="$hit" exact="$i"/>
+            <set_value name="$hitt" exact="$t"/>
+          </do_if>
+        </do_all>
+        <do_if value="$hit == 0">
+          <break/>
+        </do_if>
+
+        <!-- Waypoint beside that shell -->
+        <set_value name="$c" exact="$centres.{$hit}"/>
+        <set_value name="$qx" exact="$A.x + $abx * $hitt - $c.x"/>
+        <set_value name="$qy" exact="$A.y + $aby * $hitt - $c.y"/>
+        <set_value name="$qz" exact="$A.z + $abz * $hitt - $c.z"/>
+        <set_value name="$ql" exact="sqrt($qx * $qx + $qy * $qy + $qz * $qz)"/>
+        <do_if value="$ql lt 1">
+          <!-- Leg passes through the centre: go sideways, perpendicular to the leg -->
+          <set_value name="$qx" exact="0 - $abz"/>
+          <set_value name="$qy" exact="0"/>
+          <set_value name="$qz" exact="$abx"/>
+          <set_value name="$ql" exact="sqrt($qx * $qx + $qz * $qz)"/>
+          <do_if value="$ql lt 1">
+            <set_value name="$qx" exact="1"/>
+            <set_value name="$ql" exact="1"/>
+          </do_if>
+        </do_if>
+        <set_value name="$s" exact="($req.{$hit} * $margin) / $ql"/>
+        <set_value name="$W" exact="position.[$c.x + $qx * $s, $c.y + $qy * $s, $c.z + $qz * $s]"/>
+
+        <!-- Keep the waypoint clear of every other shell too -->
+        <do_all exact="3" counter="$pass">
+          <set_value name="$moved" exact="false"/>
+          <do_all exact="$centres.count" counter="$i">
+            <set_value name="$c" exact="$centres.{$i}"/>
+            <set_value name="$dx" exact="$W.x - $c.x"/>
+            <set_value name="$dy" exact="$W.y - $c.y"/>
+            <set_value name="$dz" exact="$W.z - $c.z"/>
+            <set_value name="$len" exact="sqrt($dx * $dx + $dy * $dy + $dz * $dz)"/>
+            <do_if value="$len lt $req.{$i} * 1.05 and $len gt 1">
+              <set_value name="$s" exact="($req.{$i} * $margin) / $len"/>
+              <set_value name="$W" exact="position.[$c.x + $dx * $s, $c.y + $dy * $s, $c.z + $dz * $s]"/>
+              <set_value name="$moved" exact="true"/>
+            </do_if>
+          </do_all>
+          <do_if value="not $moved">
+            <break/>
+          </do_if>
+        </do_all>
+
+        <set_value name="$T" exact="$W"/>
+        <set_value name="$mode" exact="'detour'"/>
+      </do_all>
+
+      <return value="table[$waypoint = $T, $mode = $mode]"/>
+    </actions>
+  </attention>
+</aiscript>

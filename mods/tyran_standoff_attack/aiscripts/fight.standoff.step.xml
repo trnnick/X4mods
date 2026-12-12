@@ -1,0 +1,799 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  fight.standoff.step  (one cycle of a standoff attack)
+  ===================
+  States (kept by the order in the shared table $st, logged on change):
+    arriving : beyond the parking distance or in another sector - vanilla move.generic brings the
+               ship to the parking point (or into the sector); then the assigned spot is set.
+    travel   : following $st.$route leg by leg; each leg checked by lib.standoff.path; travel-drive
+               legs end short; only the safety test runs while travelling.
+    at spot  : lib.standoff.evaluate on the current position:
+                 fit        -> hold (no turn command, no movement) while the orientation is
+                               unchanged since the last turn or main-battery hit, and the ship
+                               hit within 60 s or turned within 30 s; otherwise re-aim at the
+                               module's aim point as vanilla does (turn point 10 m ahead, or
+                               behind within 250 m of the zone); 3 turns ending more than 10 deg
+                               off without progress -> relocate
+                 inside     -> escape at once (nose held when short)
+                 outofreach -> advance at once
+                 notarget   -> after two checks: assigned spot (if not used yet), else
+                               lib.standoff.candidates (simulated before moving)
+    hold clear: anchor behind the commander, outside the zone; no weapons involved.
+  Returns table[$done, $aim].
+-->
+<aiscript name="fight.standoff.step" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="aiscripts.xsd" version="54">
+  <params>
+    <param name="target"/>
+    <param name="rangefraction"/>
+    <param name="st" comment="Shared state table owned by the order"/>
+    <param name="leader" default="null"/>
+    <param name="holdclear" default="false"/>
+    <param name="spreadangle" default="0" comment="Hold clear: fan-out angle behind the commander, degrees (plain number)"/>
+    <param name="replan" default="5s"/>
+    <param name="traveltime" default="60s"/>
+    <param name="distancemode" default="'centre'"/>
+    <param name="rangebasis" default="'main'"/>
+    <param name="relocnormal" default="true"/>
+    <param name="cap" default="10"/>
+    <param name="parkdist" default="20000"/>
+    <param name="usepark" default="true" comment="Use vanilla navigation to a parking point for distant in-sector arrivals"/>
+    <param name="spreadstep" default="25" comment="degrees (plain number)"/>
+    <param name="minspacing" default="2500" comment="Minimum distance between neighbouring assigned spots at the zone's edge (m)"/>
+    <param name="simsight" default="true"/>
+    <param name="clearmargin" default="1000"/>
+    <param name="dbg" default="0"/>
+  </params>
+  <attention min="unknown">
+    <actions>
+      <set_value name="$who" exact="this.ship.knownname + ' (' + this.ship.idcode + ')'"/>
+      <set_value name="$space" exact="$target.sector"/>
+
+      <!-- Facing state (fit section): reset as one table whenever the ship moves or changes aim;
+           also created here for orders resumed from saves made before it existed. -->
+      <do_if value="not @$st.$face">
+        <set_value name="$st.$face" exact="table[$bestcos = -2, $turnfail = 0, $cantface = false, $lasthit = null, $lastturn = null, $aimdir = null]"/>
+      </do_if>
+
+      <!-- ===== Validity ===== -->
+      <do_if value="not @$target.canbeattacked">
+        <return value="table[$done = true, $aim = null, $st = $st]"/>
+      </do_if>
+      <do_if value="$leader != null and not @$leader.isoperational">
+        <return value="table[$done = true, $aim = null, $st = $st]"/>
+      </do_if>
+
+      <!-- ===== Standoff distance (range basis) ===== -->
+      <!-- Ranges from the weapons themselves: the same per-weapon maxfirerange the reach test
+           uses (lib.standoff.evaluate). maxcombatrange.lasers.all also counts turret lasers; on
+           ships whose turrets outrange the main batteries, the zone was sized beyond what the
+           main batteries could reach, and those ships advanced on the spot forever. -->
+      <set_value name="$mainrange" exact="0"/>
+      <set_value name="$mainmin" exact="0"/>
+      <set_value name="$turretrange" exact="0"/>
+      <set_value name="$allmin" exact="0"/>
+      <set_value name="$allw" exact="this.ship.weapons.operational.list"/>
+      <do_all exact="$allw.count" counter="$w">
+        <set_value name="$fr" exact="$allw.{$w}.maxfirerange"/>
+        <do_if value="$fr gt 0">
+          <do_if value="$allmin == 0 or $fr lt $allmin">
+            <set_value name="$allmin" exact="$fr"/>
+          </do_if>
+          <do_if value="$allw.{$w}.isclass.turret">
+            <do_if value="$fr gt $turretrange">
+              <set_value name="$turretrange" exact="$fr"/>
+            </do_if>
+          </do_if>
+          <do_else>
+            <do_if value="$fr gt $mainrange">
+              <set_value name="$mainrange" exact="$fr"/>
+            </do_if>
+            <do_if value="$mainmin == 0 or $fr lt $mainmin">
+              <set_value name="$mainmin" exact="$fr"/>
+            </do_if>
+          </do_else>
+        </do_if>
+      </do_all>
+      <!-- Range basis:
+             main      : longest main battery        (no main batteries: longest turret)
+             mainshort : shortest main battery, so every main battery is in range
+                                                    (no main batteries: longest turret)
+             longest   : longest weapon of any kind
+             shortest  : shortest weapon of any kind, so everything fitted is in range -->
+      <set_value name="$hasmain" exact="$mainrange gt 0"/>
+      <do_if value="$rangebasis == 'longest'">
+        <set_value name="$range" exact="[$mainrange, $turretrange].max"/>
+      </do_if>
+      <do_elseif value="$rangebasis == 'shortest'">
+        <set_value name="$range" exact="$allmin"/>
+      </do_elseif>
+      <do_elseif value="$rangebasis == 'mainshort' and $hasmain">
+        <set_value name="$range" exact="$mainmin"/>
+      </do_elseif>
+      <do_elseif value="$hasmain">
+        <set_value name="$range" exact="$mainrange"/>
+      </do_elseif>
+      <do_else>
+        <set_value name="$range" exact="$turretrange"/>
+      </do_else>
+      <!-- the weapons the reach test uses must be the ones the zone is sized from -->
+      <!-- main batteries for the two main-battery bases, all weapons otherwise -->
+      <set_value name="$reachall" exact="not (($rangebasis == 'main' or $rangebasis == 'mainshort') and $hasmain)"/>
+      <!-- At most 95% of the range (the reach test's margin) minus 400 m (the 300 m planning buffer
+           and some slack), so a ship on the zone's edge is always within reach of its weapons. -->
+      <set_value name="$standoff" exact="[$range * $rangefraction, $range * 0.95 - 400].min"/>
+      <set_value name="$mode" exact="$distancemode"/>
+      <do_if value="$holdclear">
+        <set_value name="$leaderstandoff" exact="if @$leader.isoperational then $leader.maxcombatrange.all * $rangefraction else 0"/>
+        <set_value name="$standoff" exact="[[@$target.maxcombatrange.all, $leaderstandoff, 0].max, 0].max + $clearmargin"/>
+        <set_value name="$mode" exact="'hull'"/>
+      </do_if>
+      <do_elseif value="$range le 0">
+        <debug_text text="'[Standoff] %1: no usable weapon range, ending'.[$who]" filter="error"/>
+        <debug_to_file name="'standoff.log'" directory="'standoff'" output="false" text="'[%1] [Standoff] %2 ERROR: no usable weapon range, ending'.[player.age, $who]"/>
+        <return value="table[$done = true, $aim = null, $st = $st]"/>
+      </do_elseif>
+
+      <!-- ===== Arriving: other sector -> vanilla into the sector ===== -->
+      <do_if value="this.ship.sector != $space">
+        <do_if value="$st.$state != 'arriving'">
+          <set_value name="$st.$state" exact="'arriving'"/>
+          <do_if value="$dbg ge 1">
+            <debug_to_file name="'standoff.log'" directory="'standoff'" output="not @player.entity.$StandoffSettings.$debugfileonly" text="'[%1] [Standoff] %2 arriving: from another sector (vanilla navigation)'.[player.age, $who]"/>
+          </do_if>
+        </do_if>
+        <do_if value="$holdclear and @$leader.isoperational and $leader.sector != $space">
+          <run_script name="'move.generic'">
+            <param name="destination" value="$leader"/>
+            <param name="recallsubordinates" value="false"/>
+          </run_script>
+        </do_if>
+        <do_else>
+          <!-- Destination is the station, not its sector: move.generic ends at once with
+               endintargetsector when the destination has no .sector (a sector has none), so
+               passing the sector made it return without moving. With the station, it navigates
+               to the station's sector and stops on arrival; the mod takes over from there. -->
+          <run_script name="'move.generic'">
+            <param name="destination" value="$target"/>
+            <param name="endintargetsector" value="true"/>
+            <param name="recallsubordinates" value="false"/>
+          </run_script>
+        </do_else>
+        <return value="table[$done = false, $aim = null, $st = $st]"/>
+      </do_if>
+
+      <!-- ===== Geometry ===== -->
+      <run_script name="'lib.standoff.position'" result="$geom">
+        <param name="op" value="'geom'"/>
+        <param name="ship" value="this.ship"/>
+        <param name="target" value="$target"/>
+        <param name="space" value="$space"/>
+        <param name="standoff" value="$standoff"/>
+        <param name="distancemode" value="$mode"/>
+        <param name="relocnormal" value="$relocnormal"/>
+        <param name="dbg" value="$dbg"/>
+        <param name="who" value="$who"/>
+      </run_script>
+      <create_position name="$S" object="this.ship" space="$space"/>
+      <set_value name="$G" exact="$geom.$centroid"/>
+      <set_value name="$vx" exact="$S.x - $G.x"/>
+      <set_value name="$vy" exact="$S.y - $G.y"/>
+      <set_value name="$vz" exact="$S.z - $G.z"/>
+      <set_value name="$sdist" exact="sqrt($vx * $vx + $vy * $vy + $vz * $vz)"/>
+
+      <!-- ===== Hold clear: anchor behind the commander, outside the zone ===== -->
+      <do_if value="$holdclear">
+        <set_value name="$anchor" exact="$S"/>
+        <do_if value="@$leader.isoperational">
+          <create_position name="$L" object="$leader" space="$space"/>
+          <set_value name="$bx" exact="$L.x - $G.x"/>
+          <set_value name="$by" exact="$L.y - $G.y"/>
+          <set_value name="$bz" exact="$L.z - $G.z"/>
+          <set_value name="$bl" exact="sqrt($bx * $bx + $by * $by + $bz * $bz)"/>
+          <do_if value="$bl lt 1">
+            <set_value name="$bx" exact="1"/>
+            <set_value name="$by" exact="0"/>
+            <set_value name="$bz" exact="0"/>
+            <set_value name="$bl" exact="1"/>
+          </do_if>
+          <do_if value="$spreadangle != 0">
+            <set_value name="$cs" exact="cos($spreadangle * 0.0174533)"/>
+            <set_value name="$sn" exact="sin($spreadangle * 0.0174533)"/>
+            <set_value name="$rx" exact="$bx * $cs + $bz * $sn"/>
+            <set_value name="$bz" exact="$bz * $cs - $bx * $sn"/>
+            <set_value name="$bx" exact="$rx"/>
+          </do_if>
+          <set_value name="$back" exact="2 * ($leader.size + this.ship.size)"/>
+          <set_value name="$anchor" exact="position.[$L.x + $bx / $bl * $back, $L.y + $by / $bl * $back, $L.z + $bz / $bl * $back]"/>
+        </do_if>
+        <run_script name="'lib.standoff.position'" result="$pp">
+          <param name="op" value="'push'"/>
+          <param name="ship" value="this.ship"/>
+          <param name="target" value="$target"/>
+          <param name="space" value="$space"/>
+          <param name="geom" value="$geom"/>
+          <param name="point" value="$anchor"/>
+        </run_script>
+        <set_value name="$dest" exact="$pp.$pos"/>
+        <set_value name="$st.$route" exact="[$dest]"/>
+        <set_value name="$st.$state" exact="'holdclear'"/>
+      </do_if>
+
+      <!-- ===== Arriving within the sector: park, then go to the assigned spot ===== -->
+      <set_value name="$parkd" exact="[$parkdist, $geom.$envr + 5000].max"/>
+      <do_if value="not $holdclear and not $st.$arrived">
+        <!-- frame: n (normal or up), u = the ship's direction within the plane -->
+        <set_value name="$nx" exact="$geom.$nx"/>
+        <set_value name="$ny" exact="$geom.$ny"/>
+        <set_value name="$nz" exact="$geom.$nz"/>
+        <!-- Q reference: the commander's direction (shared by the fleet), else our own -->
+        <set_value name="$R" exact="$S"/>
+        <do_if value="@$leader.isoperational and $leader.sector == $space">
+          <create_position name="$R" object="$leader" space="$space"/>
+        </do_if>
+        <set_value name="$rx" exact="$R.x - $G.x"/>
+        <set_value name="$ry" exact="$R.y - $G.y"/>
+        <set_value name="$rz" exact="$R.z - $G.z"/>
+        <set_value name="$rn" exact="$rx * $nx + $ry * $ny + $rz * $nz"/>
+        <set_value name="$ux" exact="$rx - $rn * $nx"/>
+        <set_value name="$uy" exact="$ry - $rn * $ny"/>
+        <set_value name="$uz" exact="$rz - $rn * $nz"/>
+        <set_value name="$ul" exact="sqrt($ux * $ux + $uy * $uy + $uz * $uz)"/>
+        <do_if value="$ul lt 1">
+          <set_value name="$ux" exact="0 - $nz"/>
+          <set_value name="$uy" exact="0"/>
+          <set_value name="$uz" exact="$nx"/>
+          <set_value name="$ul" exact="sqrt($ux * $ux + $uz * $uz)"/>
+          <do_if value="$ul lt 0.001">
+            <set_value name="$ux" exact="1"/>
+            <set_value name="$uz" exact="0"/>
+            <set_value name="$ul" exact="1"/>
+          </do_if>
+        </do_if>
+        <set_value name="$ux" exact="$ux / $ul"/>
+        <set_value name="$uy" exact="$uy / $ul"/>
+        <set_value name="$uz" exact="$uz / $ul"/>
+
+        <!-- Park via vanilla only when genuinely far (in-sector arrivals from another sector are
+             handled above): vanilla navigation has overhead that only pays off over distance.
+             Between the parking distance and 10 km beyond it, the ship goes to its spot directly,
+             with the mod's own travel-drive legs. -->
+        <do_if value="$usepark and $sdist gt $parkd + 10000">
+          <!-- Park: on the station's plane (rim height), parking distance out, our side -->
+          <set_value name="$park" exact="position.[$G.x + $ux * $parkd, $G.y + $uy * $parkd, $G.z + $uz * $parkd]"/>
+          <do_if value="$st.$state != 'arriving'">
+            <set_value name="$st.$state" exact="'arriving'"/>
+            <do_if value="$dbg ge 1">
+              <debug_to_file name="'standoff.log'" directory="'standoff'" output="not @player.entity.$StandoffSettings.$debugfileonly" text="'[%1] [Standoff] %2 arriving: %3 km out, parking at %4 km (vanilla navigation)'.[player.age, $who, ($sdist / 1000)i, ($parkd / 1000)i]"/>
+            </do_if>
+          </do_if>
+          <run_script name="'move.generic'">
+            <param name="destination" value="$space"/>
+            <param name="position" value="$park"/>
+            <param name="recallsubordinates" value="false"/>
+          </run_script>
+          <set_value name="$st.$parked" exact="true"/>
+          <return value="table[$done = false, $aim = null, $st = $st]"/>
+        </do_if>
+        <do_if value="$sdist gt $parkd">
+          <!-- arriving from beyond the parking distance: treated like a parked arrival -->
+          <set_value name="$st.$parked" exact="true"/>
+        </do_if>
+
+        <!-- Assigned spot in Q, spread over the full arc: slot 0 at the rim on the arrival side,
+             then alternating above/below the plane at increasing angles, up to the poles
+             (+-90 deg). Neighbouring spots are at least $minspacing apart at the zone's edge (the
+             configured spacing angle is used when larger). Spots beyond the directly reachable
+             cone are reached by the polygon route around the station. When a Q is full, further
+             slots go to Q rotated +-30 deg around the normal. Not flat: the arc runs around the
+             vertical axis instead, and the overflow goes above/below. -->
+        <set_value name="$reff" exact="[$geom.$envr * 0.75, 1000].max"/>
+        <set_value name="$spdeg" exact="[$spreadstep, $minspacing / $reff * 57.29578].max"/>
+        <set_value name="$levels" exact="[(90 / $spdeg)i, 1].max"/>
+        <set_value name="$slot" exact="[$st.$slot, 0].max"/>
+        <set_value name="$count" exact="[$st.$slotcount, 1].max"/>
+        <set_value name="$wx" exact="$ny * $uz - $nz * $uy"/>
+        <set_value name="$wy" exact="$nz * $ux - $nx * $uz"/>
+        <set_value name="$wz" exact="$nx * $uy - $ny * $ux"/>
+        <!-- Walk the slot sequence (rim, then alternating above/below, then the next Q) and take
+             the slot-th one that a ship can actually face from: AI steering cannot hold a pitch
+             beyond about 60 deg from the SECTOR's horizontal (measured in game: up to ~60 deg
+             accurate, 78 deg left 17 deg of vertical error). The pitch needed is that of the line
+             from the spot to the station's centre, i.e. the sector-vertical component of the
+             slot direction: |dir.y| <= sin 60 deg. Steeper slots are skipped; every ship walks the
+             same sequence, so the fleet stays consistent.
+             Angles are plain numbers in radians: multiplying by the 1deg literal does NOT convert
+             in X4 (cos(15.6 * 1deg) is evaluated as cos of 15.6 radians). -->
+        <set_value name="$maxpitchsin" exact="0.8661"/>
+        <set_value name="$perq" exact="2 * $levels + 1"/>
+        <set_value name="$found" exact="0"/>
+        <set_value name="$dirx" exact="$ux"/>
+        <set_value name="$diry" exact="$uy"/>
+        <set_value name="$dirz" exact="$uz"/>
+        <set_value name="$eldeg" exact="0"/>
+        <set_value name="$azdeg" exact="0"/>
+        <do_all exact="$perq * 13" counter="$c">
+          <set_value name="$k" exact="$c - 1"/>
+          <set_value name="$qi" exact="$k / $perq"/>
+          <set_value name="$within" exact="$k % $perq"/>
+          <set_value name="$arc" exact="0"/>
+          <do_if value="$within gt 0">
+            <set_value name="$arc" exact="((($within - 1) / 2) + 1) * $spdeg * (if ($within - 1) % 2 == 0 then 1 else -1)"/>
+          </do_if>
+          <set_value name="$qoff" exact="(($qi + 1) / 2) * 30 * (if $qi % 2 == 0 then -1 else 1)"/>
+          <do_if value="$geom.$flat">
+            <set_value name="$e" exact="$arc"/>
+            <set_value name="$a" exact="$qoff"/>
+          </do_if>
+          <do_else>
+            <set_value name="$a" exact="$arc"/>
+            <set_value name="$e" exact="$qoff"/>
+          </do_else>
+          <set_value name="$ca" exact="cos($a * 0.0174533)"/>
+          <set_value name="$sa" exact="sin($a * 0.0174533)"/>
+          <set_value name="$ce" exact="cos($e * 0.0174533)"/>
+          <set_value name="$se" exact="sin($e * 0.0174533)"/>
+          <set_value name="$tx" exact="($ux * $ca + $wx * $sa) * $ce + $nx * $se"/>
+          <set_value name="$ty" exact="($uy * $ca + $wy * $sa) * $ce + $ny * $se"/>
+          <set_value name="$tz" exact="($uz * $ca + $wz * $sa) * $ce + $nz * $se"/>
+          <do_if value="$ty le $maxpitchsin and $ty ge (0 - $maxpitchsin)">
+            <do_if value="$found == $slot">
+              <set_value name="$dirx" exact="$tx"/>
+              <set_value name="$diry" exact="$ty"/>
+              <set_value name="$dirz" exact="$tz"/>
+              <set_value name="$eldeg" exact="$e"/>
+              <set_value name="$azdeg" exact="$a"/>
+              <break/>
+            </do_if>
+            <set_value name="$found" operation="add"/>
+          </do_if>
+        </do_all>
+        <set_value name="$pitchsin" exact="if $diry lt 0 then 0 - $diry else $diry"/>
+        <!-- Place the spot where the line from the slot's direction toward the station's centre
+             first meets the zone (planning shells): always on the side the direction points to,
+             and outside every shell by construction. -->
+        <set_value name="$far" exact="[$sdist, $geom.$envr * 2].max"/>
+        <set_value name="$V" exact="position.[$G.x + $dirx * $far, $G.y + $diry * $far, $G.z + $dirz * $far]"/>
+        <run_script name="'lib.standoff.position'" result="$snap">
+          <param name="op" value="'inward'"/>
+          <param name="ship" value="this.ship"/>
+          <param name="target" value="$target"/>
+          <param name="space" value="$space"/>
+          <param name="geom" value="$geom"/>
+          <param name="point" value="$V"/>
+        </run_script>
+        <set_value name="$st.$assigned" exact="if $snap.$pos != null then $snap.$pos else $V"/>
+        <!-- diagnostics: angles (as cosines) from the ship's direction to the slot direction and
+             to the final spot - they should be about equal -->
+        <set_value name="$ax" exact="$st.$assigned.x - $G.x"/>
+        <set_value name="$ay" exact="$st.$assigned.y - $G.y"/>
+        <set_value name="$az2" exact="$st.$assigned.z - $G.z"/>
+        <set_value name="$al" exact="[sqrt($ax * $ax + $ay * $ay + $az2 * $az2), 1].max"/>
+        <set_value name="$cosdir" exact="($vx * $dirx + $vy * $diry + $vz * $dirz) / [$sdist, 1].max"/>
+        <set_value name="$cosspot" exact="($vx * $ax + $vy * $ay + $vz * $az2) / ([$sdist, 1].max * $al)"/>
+        <set_value name="$st.$arrived" exact="true"/>
+        <do_if value="$dbg ge 1">
+          <debug_to_file name="'standoff.log'" directory="'standoff'" output="not @player.entity.$StandoffSettings.$debugfileonly" text="'[%1] [Standoff] %2 assigned: slot %3 of %4, elevation %5 deg, Q %6 deg, spacing %7 deg, %8, %9'.[player.age, $who, $slot, $count, ($eldeg)i, ($azdeg)i, ($spdeg)i, (if $geom.$flat then 'flat' else 'not flat') + ' (ratio ' + $geom.$flatness + ')', 'cos ship-to-slot ' + $cosdir + ', ship-to-spot ' + $cosspot + ', pitch needed (sine) ' + $pitchsin + ' (max 0.866)']"/>
+        </do_if>
+        <do_if value="$st.$parked">
+          <!-- came from parking: go to the assigned spot, around the station if needed -->
+          <!-- Route to the assigned spot: direct (lib.standoff.path adds detours where needed); the
+               polygon around the station only when the spot is more than 90 deg around from here. -->
+          <set_value name="$tx" exact="$st.$assigned.x - $G.x"/>
+          <set_value name="$ty" exact="$st.$assigned.y - $G.y"/>
+          <set_value name="$tz" exact="$st.$assigned.z - $G.z"/>
+          <set_value name="$tl" exact="sqrt($tx * $tx + $ty * $ty + $tz * $tz)"/>
+          <set_value name="$around" exact="$tl gt 1 and $sdist gt 1 and ($vx * $tx + $vy * $ty + $vz * $tz) / ($tl * $sdist) lt 0"/>
+          <do_if value="$around">
+            <run_script name="'lib.standoff.position'" result="$rt">
+              <param name="op" value="'route'"/>
+              <param name="ship" value="this.ship"/>
+              <param name="target" value="$target"/>
+              <param name="space" value="$space"/>
+              <param name="geom" value="$geom"/>
+              <param name="point" value="$S"/>
+              <param name="to" value="$st.$assigned"/>
+            </run_script>
+            <set_value name="$st.$route" exact="$rt.$route"/>
+          </do_if>
+          <do_else>
+            <set_value name="$st.$route" exact="[$st.$assigned]"/>
+          </do_else>
+          <set_value name="$st.$assignused" exact="true"/>
+        </do_if>
+        <!-- already close when ordered: evaluated where it is first; the assigned spot is kept
+             for the first "no target" relocation -->
+      </do_if>
+
+      <!-- ===== Travel along the route ===== -->
+      <do_if value="$st.$route.count gt 0">
+        <set_value name="$W" exact="$st.$route.{1}"/>
+        <set_value name="$dx" exact="$W.x - $S.x"/>
+        <set_value name="$dy" exact="$W.y - $S.y"/>
+        <set_value name="$dz" exact="$W.z - $S.z"/>
+        <set_value name="$wd" exact="sqrt($dx * $dx + $dy * $dy + $dz * $dz)"/>
+        <do_if value="$wd lt 300">
+          <remove_from_list name="$st.$route" exact="$st.$route.{1}" multiple="false"/>
+          <do_if value="$st.$route.count == 0">
+            <set_value name="$st.$escaping" exact="false"/>
+            <set_value name="$st.$state" exact="if $holdclear then 'holdclear' else 'atspot'"/>
+            <set_value name="$st.$face" exact="table[$bestcos = -2, $turnfail = 0, $cantface = false, $lasthit = null, $lastturn = null, $aimdir = null]"/>
+            <do_if value="$holdclear">
+              <wait exact="$replan"/>
+            </do_if>
+            <return value="table[$done = false, $aim = $st.$aim, $st = $st]"/>
+          </do_if>
+          <set_value name="$W" exact="$st.$route.{1}"/>
+        </do_if>
+
+        <!-- Only the safety test while travelling: inside the zone -> drop the route, escape -->
+        <set_value name="$minslack" exact="null"/>
+        <do_all exact="$geom.$centres.count" counter="$i">
+          <set_value name="$dx" exact="$S.x - $geom.$centres.{$i}.x"/>
+          <set_value name="$dy" exact="$S.y - $geom.$centres.{$i}.y"/>
+          <set_value name="$dz" exact="$S.z - $geom.$centres.{$i}.z"/>
+          <set_value name="$slack" exact="sqrt($dx * $dx + $dy * $dy + $dz * $dz) - $geom.$req.{$i}"/>
+          <do_if value="$minslack == null or $slack lt $minslack">
+            <set_value name="$minslack" exact="$slack"/>
+          </do_if>
+        </do_all>
+        <!-- (not for escape routes: those start inside by definition) -->
+        <do_if value="not $holdclear and not @$st.$escaping and $minslack lt -50">
+          <set_value name="$st.$route" exact="[]"/>
+          <set_value name="$st.$state" exact="'atspot'"/>
+          <return value="table[$done = false, $aim = $st.$aim, $st = $st]"/>
+        </do_if>
+
+        <!-- wait out travel-drive coasting before steering again -->
+        <do_if value="@this.ship.travel.iscoasting">
+          <wait exact="2s"/>
+          <return value="table[$done = false, $aim = $st.$aim, $st = $st]"/>
+        </do_if>
+
+        <!-- leg safety: detour or escape if the straight leg enters the zone -->
+        <run_script name="'lib.standoff.path'" result="$path">
+          <param name="from" value="$S"/>
+          <param name="to" value="$W"/>
+          <param name="centres" value="$geom.$centres"/>
+          <param name="req" value="$geom.$req"/>
+        </run_script>
+        <set_value name="$goal" exact="$path.$waypoint"/>
+        <set_value name="$dx" exact="$goal.x - $S.x"/>
+        <set_value name="$dy" exact="$goal.y - $S.y"/>
+        <set_value name="$dz" exact="$goal.z - $S.z"/>
+        <set_value name="$gd" exact="sqrt($dx * $dx + $dy * $dy + $dz * $dz)"/>
+        <set_value name="$timetopos" exact="($gd / [this.ship.maxspeed, 1m].max)s"/>
+        <set_value name="$travel" exact="$traveltime gt 0s and $timetopos gt $traveltime"/>
+        <do_if value="$travel">
+          <!-- end travel legs short of the goal: the drive coasts on after switching off -->
+          <set_value name="$margin" exact="[[@this.ship.travel.maxspeed * 5, 1000].max, 8000].min"/>
+          <do_if value="$gd gt $margin * 2">
+            <set_value name="$f" exact="($gd - $margin) / $gd"/>
+            <set_value name="$goal" exact="position.[$S.x + $dx * $f, $S.y + $dy * $f, $S.z + $dz * $f]"/>
+          </do_if>
+        </do_if>
+        <do_if value="$st.$state != 'travel' and not $holdclear">
+          <set_value name="$st.$state" exact="'travel'"/>
+          <do_if value="$dbg ge 1">
+            <debug_to_file name="'standoff.log'" directory="'standoff'" output="not @player.entity.$StandoffSettings.$debugfileonly" text="'[%1] [Standoff] %2 travel: %3 leg(s) left, next %4 m, path %5, travel drive %6'.[player.age, $who, $st.$route.count, ($gd)i, $path.$mode, $travel]"/>
+          </do_if>
+        </do_if>
+        <move_to destination="$space" object="this.ship" finishonapproach="true" forceposition="false" forcerotation="false" travel="$travel">
+          <position value="$goal"/>
+          <interrupt_after_time time="if $travel then 600s else $replan"/>
+          <interrupt>
+            <conditions>
+              <event_object_destroyed object="$target"/>
+            </conditions>
+          </interrupt>
+        </move_to>
+        <return value="table[$done = false, $aim = $st.$aim, $st = $st]"/>
+      </do_if>
+
+      <do_if value="$holdclear">
+        <wait exact="$replan"/>
+        <return value="table[$done = false, $aim = null, $st = $st]"/>
+      </do_if>
+
+      <!-- ===== At the spot: evaluate ===== -->
+      <run_script name="'lib.standoff.evaluate'" result="$ev">
+        <param name="ship" value="this.ship"/>
+        <param name="target" value="$target"/>
+        <param name="space" value="$space"/>
+        <param name="geom" value="$geom"/>
+        <param name="curaim" value="$st.$aim"/>
+        <param name="reachall" value="$reachall"/>
+        <param name="cap" value="$cap"/>
+        <param name="dbg" value="$dbg"/>
+        <param name="who" value="$who"/>
+      </run_script>
+      <do_if value="$dbg ge 2">
+        <debug_to_file name="'standoff.log'" directory="'standoff'" output="not @player.entity.$StandoffSettings.$debugfileonly" text="'[%1] [Standoff] %2 evaluate: %3, aim=%4, reachable=%5, checked=%6, min shell distance=%7 m'.[player.age, $who, $ev.$reason, @$ev.$aim.knownname, $ev.$reachcount, $ev.$checked, ($ev.$minslack)i]"/>
+      </do_if>
+
+      <!-- inside the zone: escape at once -->
+      <do_if value="$ev.$reason == 'inside'">
+        <run_script name="'lib.standoff.position'" result="$pp">
+          <param name="op" value="'push'"/>
+          <param name="ship" value="this.ship"/>
+          <param name="target" value="$target"/>
+          <param name="space" value="$space"/>
+          <param name="geom" value="$geom"/>
+          <param name="point" value="$S"/>
+        </run_script>
+        <set_value name="$P" exact="$pp.$pos"/>
+        <set_value name="$dx" exact="$P.x - $S.x"/>
+        <set_value name="$dy" exact="$P.y - $S.y"/>
+        <set_value name="$dz" exact="$P.z - $S.z"/>
+        <set_value name="$ed" exact="sqrt($dx * $dx + $dy * $dy + $dz * $dz)"/>
+        <set_value name="$st.$unfit" exact="0"/>
+        <set_value name="$st.$face" exact="table[$bestcos = -2, $turnfail = 0, $cantface = false, $lasthit = null, $lastturn = null, $aimdir = null]"/>
+        <do_if value="$ed lt 10">
+          <!-- should not happen: never order a move to our own position (it freezes the ship) -->
+          <debug_text text="'[Standoff] %1: escape found no way out (inside by %2 m)'.[$who, (0 - $ev.$minslack)i]" filter="error"/>
+          <debug_to_file name="'standoff.log'" directory="'standoff'" output="false" text="'[%1] ERROR [Standoff] %2 escape found no way out (inside by %3 m)'.[player.age, $who, (0 - $ev.$minslack)i]"/>
+          <wait exact="$replan"/>
+          <return value="table[$done = false, $aim = $st.$aim, $st = $st]"/>
+        </do_if>
+        <do_if value="$dbg ge 1">
+          <debug_to_file name="'standoff.log'" directory="'standoff'" output="not @player.entity.$StandoffSettings.$debugfileonly" text="'[%1] [Standoff] %2 escape: inside by %3 m, moving out %4 m, nose %5'.[player.age, $who, (0 - $ev.$minslack)i, ($ed)i, (if $ed lt 1000 and @$st.$aim.exists then 'held on ' + $st.$aim.knownname else 'free')]"/>
+        </do_if>
+        <do_if value="$ed lt 1000 and @$st.$aim.exists">
+          <!-- short escape: back out with the nose held on the aim -->
+          <create_orientation name="$rot" orientation="look_at" refobject="$st.$aim" useaimtarget="false">
+            <position object="this.ship"/>
+          </create_orientation>
+          <move_to destination="$space" object="this.ship" finishonapproach="true" forceposition="false" forcerotation="true">
+            <position value="$P"/>
+            <rotation value="$rot"/>
+            <interrupt_after_time time="$replan"/>
+          </move_to>
+        </do_if>
+        <do_else>
+          <set_value name="$st.$route" exact="[$P]"/>
+          <set_value name="$st.$escaping" exact="true"/>
+        </do_else>
+        <return value="table[$done = false, $aim = $st.$aim, $st = $st]"/>
+      </do_if>
+
+      <!-- nothing within reach: advance at once -->
+      <set_value name="$forcereloc" exact="false"/>
+      <set_value name="$relocwhy" exact="null"/>
+      <do_if value="$ev.$reason == 'outofreach'">
+        <run_script name="'lib.standoff.position'" result="$adv">
+          <param name="op" value="'advance'"/>
+          <param name="ship" value="this.ship"/>
+          <param name="target" value="$target"/>
+          <param name="space" value="$space"/>
+          <param name="geom" value="$geom"/>
+          <param name="point" value="$S"/>
+        </run_script>
+        <set_value name="$dx" exact="$adv.$pos.x - $S.x"/>
+        <set_value name="$dy" exact="$adv.$pos.y - $S.y"/>
+        <set_value name="$dz" exact="$adv.$pos.z - $S.z"/>
+        <do_if value="sqrt($dx * $dx + $dy * $dy + $dz * $dz) lt 500">
+          <!-- Already on the zone's edge and still out of reach: advancing cannot help. Report it
+               once and look for another spot instead of advancing on the spot every cycle. -->
+          <do_if value="not @$st.$sizewarned">
+            <set_value name="$st.$sizewarned" exact="true"/>
+            <debug_text text="'[Standoff] %1: on the zone edge but out of reach (zone %2 m, main batteries %3 m, turrets %4 m); relocating instead'.[$who, ($standoff)i, ($mainrange)i, ($turretrange)i]" filter="error"/>
+            <debug_to_file name="'standoff.log'" directory="'standoff'" output="false" text="'[%1] ERROR [Standoff] %2 on the zone edge but out of reach (zone %3 m, main batteries %4 m, turrets %5 m); relocating instead'.[player.age, $who, ($standoff)i, ($mainrange)i, ($turretrange)i]"/>
+          </do_if>
+          <set_value name="$forcereloc" exact="true"/>
+          <set_value name="$relocwhy" exact="'on the zone edge but out of reach'"/>
+          <set_value name="$st.$unfit" exact="1"/>
+        </do_if>
+      </do_if>
+      <do_if value="$ev.$reason == 'outofreach' and not $forcereloc">
+        <set_value name="$st.$route" exact="[$adv.$pos]"/>
+          <set_value name="$st.$escaping" exact="false"/>
+        <set_value name="$st.$unfit" exact="0"/>
+        <do_if value="$dbg ge 1">
+          <debug_to_file name="'standoff.log'" directory="'standoff'" output="not @player.entity.$StandoffSettings.$debugfileonly" text="'[%1] [Standoff] %2 advance: nothing within reach, moving onto the nearest live shell'.[player.age, $who]"/>
+        </do_if>
+        <return value="table[$done = false, $aim = $st.$aim, $st = $st]"/>
+      </do_if>
+
+      <!-- No feasible target: relocate after two checks. Forced (at once): on the zone edge but
+           out of reach (above), or the facing step found the aim cannot be faced from here. -->
+      <do_if value="@$st.$face.$cantface and not $forcereloc">
+        <set_value name="$st.$face.$cantface" exact="false"/>
+        <set_value name="$forcereloc" exact="true"/>
+        <set_value name="$relocwhy" exact="'cannot face the aim from here'"/>
+        <set_value name="$st.$unfit" exact="1"/>
+      </do_if>
+      <do_if value="$ev.$reason == 'notarget' or $forcereloc">
+        <set_value name="$st.$unfit" operation="add"/>
+        <do_if value="$dbg ge 1">
+          <debug_to_file name="'standoff.log'" directory="'standoff'" output="not @player.entity.$StandoffSettings.$debugfileonly" text="'[%1] [Standoff] %2 no-target: %3 (check %4 of 2)'.[player.age, $who, (if $relocwhy then $relocwhy else ($ev.$reachcount + ' reachable, ' + $ev.$checked + ' checked, none visible')), $st.$unfit]"/>
+        </do_if>
+        <do_if value="$st.$unfit ge 2">
+          <set_value name="$st.$unfit" exact="0"/>
+          <set_value name="$st.$face" exact="table[$bestcos = -2, $turnfail = 0, $cantface = false, $lasthit = null, $lastturn = null, $aimdir = null]"/>
+          <do_if value="$st.$assigned != null and not $st.$assignused">
+            <set_value name="$st.$assignused" exact="true"/>
+            <!-- Route to the assigned spot: direct (lib.standoff.path adds detours where needed); the
+                 polygon around the station only when the spot is more than 90 deg around from here. -->
+            <set_value name="$tx" exact="$st.$assigned.x - $G.x"/>
+            <set_value name="$ty" exact="$st.$assigned.y - $G.y"/>
+            <set_value name="$tz" exact="$st.$assigned.z - $G.z"/>
+            <set_value name="$tl" exact="sqrt($tx * $tx + $ty * $ty + $tz * $tz)"/>
+            <set_value name="$around" exact="$tl gt 1 and $sdist gt 1 and ($vx * $tx + $vy * $ty + $vz * $tz) / ($tl * $sdist) lt 0"/>
+            <do_if value="$around">
+              <run_script name="'lib.standoff.position'" result="$rt">
+                <param name="op" value="'route'"/>
+                <param name="ship" value="this.ship"/>
+                <param name="target" value="$target"/>
+                <param name="space" value="$space"/>
+                <param name="geom" value="$geom"/>
+                <param name="point" value="$S"/>
+                <param name="to" value="$st.$assigned"/>
+              </run_script>
+              <set_value name="$st.$route" exact="$rt.$route"/>
+            </do_if>
+            <do_else>
+              <set_value name="$st.$route" exact="[$st.$assigned]"/>
+            </do_else>
+          <set_value name="$st.$escaping" exact="false"/>
+            <do_if value="$dbg ge 1">
+              <debug_to_file name="'standoff.log'" directory="'standoff'" output="not @player.entity.$StandoffSettings.$debugfileonly" text="'[%1] [Standoff] %2 relocate: to the assigned spot'.[player.age, $who]"/>
+            </do_if>
+          </do_if>
+          <do_else>
+            <run_script name="'lib.standoff.candidates'" result="$cand">
+              <param name="ship" value="this.ship"/>
+              <param name="target" value="$target"/>
+              <param name="space" value="$space"/>
+              <param name="geom" value="$geom"/>
+              <param name="tried" value="$st.$tried"/>
+              <param name="reachall" value="$reachall"/>
+              <param name="cap" value="$cap"/>
+              <param name="simsight" value="$simsight"/>
+              <param name="dbg" value="$dbg"/>
+              <param name="who" value="$who"/>
+            </run_script>
+            <do_if value="$cand.$exhausted">
+              <set_value name="$st.$tried" exact="[]"/>
+            </do_if>
+            <append_to_list name="$st.$tried" exact="$cand.$pos"/>
+            <set_value name="$st.$route" exact="$cand.$route"/>
+          <set_value name="$st.$escaping" exact="false"/>
+            <do_if value="$cand.$aim">
+              <set_value name="$st.$aim" exact="$cand.$aim"/>
+            </do_if>
+            <do_if value="$dbg ge 1">
+              <debug_to_file name="'standoff.log'" directory="'standoff'" output="not @player.entity.$StandoffSettings.$debugfileonly" text="'[%1] [Standoff] %2 relocate: %3 (az %4, el %5 deg), %6 candidate(s) evaluated, passed %7, %8 leg(s)%9'.[player.age, $who, $cand.$kind, $cand.$az, $cand.$el, $cand.$evaluated, $cand.$fit, $cand.$route.count, (if $cand.$exhausted then ', all spots tried - memory cleared' else '')]"/>
+            </do_if>
+          </do_else>
+          <return value="table[$done = false, $aim = $st.$aim, $st = $st]"/>
+        </do_if>
+        <wait exact="$replan"/>
+        <return value="table[$done = false, $aim = $st.$aim, $st = $st]"/>
+      </do_if>
+
+      <!-- ===== Fit: hold while on target, re-aim when needed ===== -->
+      <set_value name="$st.$unfit" exact="0"/>
+      <set_value name="$aim" exact="$ev.$aim"/>
+      <do_if value="$aim != $st.$aim">
+        <do_if value="$dbg ge 1">
+          <debug_to_file name="'standoff.log'" directory="'standoff'" output="not @player.entity.$StandoffSettings.$debugfileonly" text="'[%1] [Standoff] %2 aim: %3 (was %4)'.[player.age, $who, $aim.knownname, @$st.$aim.knownname]"/>
+        </do_if>
+        <set_value name="$st.$aim" exact="$aim"/>
+        <set_value name="$st.$face" exact="table[$bestcos = -2, $turnfail = 0, $cantface = false, $lasthit = null, $lastturn = null, $aimdir = null]"/>
+      </do_if>
+      <set_value name="$st.$state" exact="'atspot'"/>
+
+      <!-- Face the aim the way vanilla does (move.attack.object.capital, AIM 1), but only when it
+           is needed. Whether the ship is on target is judged by HITS, not angles: a fixed main
+           battery (no gimbal, e.g. the Asgard battery) fires at the module's aim point, which an
+           angle to the module's centre cannot tell. Weapons have no "is firing" property, so hits
+           by our main batteries on the target are recorded from event_object_attacked_object.
+           A turn only serves to change the orientation, so the ship holds (no turn command, no
+           movement) while it has not rotated since its last turn or hit - the direction to the aim
+           module in the ship's own frame is unchanged (dot of unit vectors >= 0.99999, about
+           0.25 deg; no angles involved) - and it is still plausibly firing:
+             a main battery hit within 60 s, or the last turn within 30 s (waiting for the first
+             shot: the Asgard battery fires about every 20-26 s, charge plus forced cooldown).
+           Otherwise (new aim, rotated or pushed, or no hit for that long) -> re-aim turn.
+           X4 has no rotation-only action: a turn is a move_to with forced rotation to a point
+           10 m off the ship (a move to its own position freezes it); the ship does travel those
+           10 m. To keep turns from creeping into the zone, the point is 10 m AHEAD when more than
+           250 m outside the zone and 10 m BEHIND (backing out, nose held) when closer. -->
+      <set_value name="$hit" exact="null"/>
+      <create_position name="$rel" space="this.ship" object="$aim"/>
+      <set_value name="$rell" exact="[sqrt($rel.x * $rel.x + $rel.y * $rel.y + $rel.z * $rel.z), 1m].max"/>
+      <set_value name="$dir" exact="[$rel.x / $rell, $rel.y / $rell, $rel.z / $rell]"/>
+      <set_value name="$settled" exact="false"/>
+      <do_if value="@$st.$face.$aimdir">
+        <set_value name="$dot" exact="$dir.{1} * $st.$face.$aimdir.{1} + $dir.{2} * $st.$face.$aimdir.{2} + $dir.{3} * $st.$face.$aimdir.{3}"/>
+        <!-- if/then/else, not "and": X4 evaluates both sides of "and", so with no hit yet the
+             subtraction failed and the ship never held before its first hit -->
+        <set_value name="$recenthit" exact="if @$st.$face.$lasthit then (player.age - $st.$face.$lasthit) lt 60s else false"/>
+        <set_value name="$recentturn" exact="if @$st.$face.$lastturn then (player.age - $st.$face.$lastturn) lt 30s else false"/>
+        <set_value name="$settled" exact="$dot ge 0.99999 and ($recenthit or $recentturn)"/>
+      </do_if>
+      <do_if value="$settled">
+        <do_if value="$dbg ge 2">
+          <debug_to_file name="'standoff.log'" directory="'standoff'" output="not @player.entity.$StandoffSettings.$debugfileonly" text="'[%1] [Standoff] %2 hold: %3, orientation unchanged (dot %4), last hit %5, last turn %6 s ago, no turn'.[player.age, $who, $aim.knownname, $dot, (if @$st.$face.$lasthit then ((player.age - $st.$face.$lasthit)i + ' s ago') else 'none'), (if @$st.$face.$lastturn then (player.age - $st.$face.$lastturn)i else -1)]"/>
+        </do_if>
+        <wait exact="$replan">
+          <interrupt>
+          <conditions>
+            <!-- a hit by one of our main batteries (not a turret) on the target station: we are
+                 firing on target. Recorded without interrupting (check_value false, as vanilla's
+                 move.attack.object.capital does with $firing). -->
+            <event_object_attacked_object object="this.ship" check="false"/>
+            <check_value value="@event.param3.{2}.exists and not event.param3.{2}.isclass.turret"/>
+            <check_value value="event.param == $target or @event.param.hascontext.{$target}"/>
+            <set_value name="$hit" exact="player.age"/>
+            <check_value value="false"/>
+          </conditions>
+          </interrupt>
+        </wait>
+        <do_if value="$hit">
+          <!-- hitting from here: this orientation is the one to hold -->
+          <set_value name="$st.$face.$lasthit" exact="$hit"/>
+          <create_position name="$rel" space="this.ship" object="$aim"/>
+          <set_value name="$rell" exact="[sqrt($rel.x * $rel.x + $rel.y * $rel.y + $rel.z * $rel.z), 1m].max"/>
+          <set_value name="$st.$face.$aimdir" exact="[$rel.x / $rell, $rel.y / $rell, $rel.z / $rell]"/>
+        </do_if>
+        <return value="table[$done = false, $aim = $aim, $st = $st]"/>
+      </do_if>
+
+      <set_value name="$offset" exact="(if $ev.$minslack lt 250 then (0 - 10) else 10)m"/>
+      <create_orientation name="$rot" orientation="look_at" refobject="$aim" useaimtarget="true">
+        <position object="this.ship"/>
+      </create_orientation>
+      <do_if value="this.ship.speed">
+        <stop_moving object="this.ship"/>
+        <wait exact="1s"/>
+      </do_if>
+      <move_to destination="this.zone" object="this.ship" forcerotation="true" forceposition="false">
+        <position object="this.ship" z="$offset"/>
+        <rotation value="$rot"/>
+        <interrupt_after_time time="[$replan, 15s].max"/>
+        <interrupt>
+          <conditions>
+            <!-- hit recording, same as in the hold wait above -->
+            <event_object_attacked_object object="this.ship" check="false"/>
+            <check_value value="@event.param3.{2}.exists and not event.param3.{2}.isclass.turret"/>
+            <check_value value="event.param == $target or @event.param.hascontext.{$target}"/>
+            <set_value name="$hit" exact="player.age"/>
+            <check_value value="false"/>
+          </conditions>
+        </interrupt>
+      </move_to>
+      <do_if value="$hit">
+        <set_value name="$st.$face.$lasthit" exact="$hit"/>
+      </do_if>
+      <set_value name="$st.$face.$lastturn" exact="player.age"/>
+
+      <!-- Stuck check only (cosines, no angles): still more than 10 deg off the module after a turn
+           (cos 0.9848) without getting closer, three times in a row -> the ship cannot face this
+           aim from here (e.g. beyond the ~60 deg pitch the AI can hold) -> relocate. -->
+      <create_position name="$rel" space="this.ship" object="$aim"/>
+      <set_value name="$rell" exact="[sqrt($rel.x * $rel.x + $rel.y * $rel.y + $rel.z * $rel.z), 1m].max"/>
+      <set_value name="$st.$face.$aimdir" exact="[$rel.x / $rell, $rel.y / $rell, $rel.z / $rell]"/>
+      <set_value name="$after" exact="$st.$face.$aimdir.{3}"/>
+      <do_if value="$after lt 0.9848 and $after le $st.$face.$bestcos + 0.002">
+        <set_value name="$st.$face.$turnfail" operation="add"/>
+      </do_if>
+      <do_else>
+        <set_value name="$st.$face.$turnfail" exact="0"/>
+      </do_else>
+      <do_if value="$after gt $st.$face.$bestcos">
+        <set_value name="$st.$face.$bestcos" exact="$after"/>
+      </do_if>
+      <do_if value="$dbg ge 2 or ($dbg ge 1 and $after lt 0.9848)">
+        <debug_to_file name="'standoff.log'" directory="'standoff'" output="not @player.entity.$StandoffSettings.$debugfileonly" text="'[%1] [Standoff] %2 aim turn: %3, facing cos %4 (centre); residual x %5 y %6 (x sideways, y vertical); far-off turns %7'.[player.age, $who, $aim.knownname, $after, $st.$face.$aimdir.{1}, $st.$face.$aimdir.{2}, $st.$face.$turnfail]"/>
+      </do_if>
+      <do_if value="$st.$face.$turnfail ge 3">
+        <set_value name="$st.$face.$turnfail" exact="0"/>
+        <set_value name="$st.$face.$cantface" exact="true"/>
+        <do_if value="$dbg ge 1">
+          <debug_to_file name="'standoff.log'" directory="'standoff'" output="not @player.entity.$StandoffSettings.$debugfileonly" text="'[%1] [Standoff] %2 cannot face %3 from here (best cos %4), relocating'.[player.age, $who, $aim.knownname, $st.$face.$bestcos]"/>
+        </do_if>
+      </do_if>
+      <return value="table[$done = false, $aim = $aim, $st = $st]"/>
+    </actions>
+  </attention>
+</aiscript>

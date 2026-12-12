@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<language id="44">
+  <page id="90417" title="Standoff Attack" descr="Texts for the Standoff Attack mod" voice="no">
+    <t id="1">Attack at Standoff</t>
+    <t id="2">Attack a station while holding a distance based on weapon range from every one of its modules.</t>
+    <t id="3">Selected capital ships attack while holding a weapon-range standoff from every module. Fleets propagate to their capital ships.</t>
+    <t id="10">Target station</t>
+    <t id="11">Range fraction (%, 0 = options)</t>
+
+    <t id="30">Hold Clear of Standoff</t>
+    <t id="31">Wait outside the fleet's standoff zone and the station's weapon range while the commander attacks at standoff.</t>
+
+    <t id="100">Standoff Attack</t>
+    <t id="101">Range fraction</t>
+    <t id="102">Percentage of weapon range to hold at. Lower it if shots expire just short of the station.</t>
+    <t id="103">Include module size</t>
+    <t id="104">Off: measure to module centres. On: measure to module surfaces (each module as a sphere), which holds further out.</t>
+    <t id="105">Include own hull</t>
+    <t id="106">Off: measure from the ship’s centre. On: add half the ship’s length, so the hull rather than the centre keeps the distance.</t>
+    <t id="108">Range basis</t>
+    <t id="109">1 = main batteries, longest range (default). 2 = main batteries, shortest range, so every main battery reaches. 3 = all weapons, longest range (turrets included). 4 = all weapons, shortest range, so everything fitted reaches. Ships without main batteries use their turrets for 1 and 2.</t>
+    <t id="113">Fleet propagation</t>
+    <t id="114">Give the order to the commander's capital-ship subordinates as well.</t>
+    <t id="115">Fleet spacing</t>
+    <t id="116">Minimum angle between neighbouring ships’ spots on the deployment circle across the station. Widened automatically so neighbouring spots are at least 2.5 km apart.</t>
+    <t id="117">Engage other targets</t>
+    <t id="118">Let turrets fire at other hostiles, such as fighters, while holding position.</t>
+    <t id="119">Travel drive threshold</t>
+    <t id="120">Within the parking distance, use the travel drive when a leg would take longer than this at normal speed. 0 turns it off.</t>
+    <t id="123">Relocate toward station plane normal</t>
+    <t id="124">On: ships that need a new spot move over the station's faces (toward the normal of its main plane). Off: they move around the station's vertical axis. Non-flat stations always use the vertical axis.</t>
+    <t id="127">Defence capitals join</t>
+    <t id="128">Capital ships with the defence assignment also take a standoff position and attack, instead of guarding the commander.</t>
+    <t id="129">Non-combat ships hold clear</t>
+    <t id="130">Auxiliaries, miners and other non-combat subordinates wait outside the standoff zone and the station's weapon range until the attack ends.</t>
+    <t id="131">Parking distance</t>
+    <t id="132">Ships arriving from further away (or another sector) are brought this far from the station by vanilla navigation, then the mod takes over. Never less than the zone's outer edge plus 5 km.</t>
+    <t id="135">Park before attacking</t>
+    <t id="136">On: ships in the same sector more than 10 km beyond the parking distance are first brought to the parking distance by vanilla navigation. Off: they fly directly to their spots with the mod’s own travel-drive legs. Arrivals from another sector always use vanilla navigation.</t>
+    <t id="133">Modules checked per evaluation</t>
+    <t id="134">How many of the nearest reachable modules are checked for line of sight before a spot counts as having no target.</t>
+    <t id="121">Debug logging</t>
+    <t id="122">0 = off (errors only), 1 = events (state changes, moves, aims, turns), 2 = verbose (every evaluation and candidate). Written to logs/standoff/standoff.log (start the game with -scriptlogfiles; the file starts fresh at every game start and save load) and, unless "Debug to separate file only" is on, also to the main debug log.</t>
+    <t id="137">Debug to separate file only</t>
+    <t id="138">On: Standoff Attack debug lines are written only to logs/standoff/standoff.log, keeping the main debug log clean. Needs the -scriptlogfiles start parameter, otherwise nothing is logged. Errors still appear in the main log. Off: written to both.</t>
+  </page>
+</language>

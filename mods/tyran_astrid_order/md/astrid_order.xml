@@ -1,0 +1,476 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Astrid Order
+  Handles the buttons of the map tab (ui/astrid_order_tab.lua), screen 'AstridOrder':
+    refresh   rebuild the list of stations the Astrid can be delivered to
+    order     param3 = index into that list (1-based); takes the money and starts an order
+
+  Data for the tab is kept on the player entity's blackboard:
+    $AstridOrder_StationNames  list of strings, same order as Main.$Stations
+    $AstridOrder_ListVersion   raised on every rebuild, so the tab can reset its selection
+    $AstridOrder_Status        list of strings: active orders, then the last finished ones
+    $AstridOrder_Price         price in credits
+  After each change it raises the Lua event 'AstridOrder.updated' so the tab redraws.
+
+  An order: wait the vanilla build time (60s), create the ship at the closest NPC wharf to the
+  chosen station, owned by civilians with a courier pilot (cue actor), and dock it at the station.
+  The courier calls for help when attacked. On arrival the courier calls the player; in the
+  conversation the player receives the ship: the courier leaves and the ship becomes the player's,
+  without crew. If the ship is destroyed first the money is lost.
+  Ship creation follows the vanilla Astrid sale (ego_dlc_pirate story_thefan.xml BuildYacht),
+  the handover follows rml_deliver_fleet.xml.
+-->
+<mdscript name="AstridOrder" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="md.xsd">
+  <cues>
+    <cue name="Main" version="1">
+      <actions>
+        <set_value name="$Price" exact="500000000Cr"/>
+        <set_value name="$BuildTime" exact="60s"/>
+        <set_value name="$Stations" exact="[]"/>
+        <set_value name="$Orders" exact="[]"/>
+        <set_value name="$History" exact="[]"/>
+        <set_value name="$OrderCount" exact="0"/>
+        <set_value name="player.entity.$AstridOrder_Price" exact="$Price"/>
+        <set_value name="player.entity.$AstridOrder_StationNames" exact="[]"/>
+        <set_value name="player.entity.$AstridOrder_ListVersion" exact="0"/>
+        <set_value name="player.entity.$AstridOrder_Status" exact="[]"/>
+      </actions>
+      <cues>
+
+        <!-- ============ Status for the tab ============ -->
+
+        <cue name="PublishStatus" instantiate="true">
+          <conditions>
+            <event_cue_signalled/>
+          </conditions>
+          <actions>
+            <set_value name="$Lines" exact="[]"/>
+            <do_for_each name="$Order" in="$Orders">
+              <do_if value="$Order.exists">
+                <append_to_list name="$Lines" exact="$Order.$Status"/>
+              </do_if>
+            </do_for_each>
+            <!-- newest finished order first -->
+            <do_all exact="$History.count" counter="$i">
+              <append_to_list name="$Lines" exact="$History.{$History.count + 1 - $i}"/>
+            </do_all>
+            <set_value name="player.entity.$AstridOrder_Status" exact="$Lines"/>
+            <raise_lua_event name="'AstridOrder.updated'"/>
+          </actions>
+        </cue>
+
+        <!-- param: text of a finished order; keeps the last 5 -->
+        <cue name="AddHistory" instantiate="true">
+          <conditions>
+            <event_cue_signalled/>
+          </conditions>
+          <actions>
+            <append_to_list name="$History" exact="event.param"/>
+            <do_while value="$History.count gt 5">
+              <remove_value name="$History.{1}"/>
+            </do_while>
+            <signal_cue_instantly cue="PublishStatus"/>
+          </actions>
+        </cue>
+
+        <!-- ============ Station list ============ -->
+
+        <cue name="UI_Refresh" instantiate="true">
+          <conditions>
+            <event_ui_triggered screen="'AstridOrder'" control="'refresh'"/>
+          </conditions>
+          <actions>
+            <!-- Only the player's own stations that have a medium dock -->
+            <find_station_by_true_owner name="$Found" faction="faction.player" space="player.galaxy" multiple="true" checkoperational="true"/>
+            <set_value name="$Own" exact="[]"/>
+            <do_for_each name="$Station" in="$Found">
+              <find_dockingbay name="$Bay" object="$Station">
+                <match_dock size="tag.dock_m"/>
+              </find_dockingbay>
+              <do_if value="$Bay">
+                <append_to_list name="$Own" exact="$Station"/>
+              </do_if>
+            </do_for_each>
+            <sort_list list="$Own" sortbyvalue="loop.element.knownname"/>
+
+            <set_value name="$Stations" exact="[]"/>
+            <set_value name="$Names" exact="[]"/>
+            <do_for_each name="$Station" in="$Own">
+              <append_to_list name="$Stations" exact="$Station"/>
+              <append_to_list name="$Names" exact="$Station.knownname + ' (' + $Station.sector.knownname + ')'"/>
+            </do_for_each>
+
+            <set_value name="player.entity.$AstridOrder_StationNames" exact="$Names"/>
+            <set_value name="player.entity.$AstridOrder_ListVersion" operation="add" exact="1"/>
+            <raise_lua_event name="'AstridOrder.updated'"/>
+          </actions>
+        </cue>
+
+        <!-- ============ Place an order ============ -->
+
+        <cue name="UI_Order" instantiate="true">
+          <conditions>
+            <event_ui_triggered screen="'AstridOrder'" control="'order'"/>
+          </conditions>
+          <actions>
+            <set_value name="$Index" exact="@event.param3"/>
+            <do_if value="$Index and $Index ge 1 and $Index le $Stations.count">
+              <!-- Lua numbers may arrive as floats -->
+              <set_value name="$Station" exact="$Stations.{($Index)i}"/>
+            </do_if>
+            <do_else>
+              <set_value name="$Station" exact="null"/>
+            </do_else>
+
+            <do_if value="not @$Station.isoperational">
+              <show_notification text="['Astrid Order', 'That station is no longer available. Choose another one.']" sound="notification_warning"/>
+            </do_if>
+            <do_elseif value="player.money lt $Price">
+              <show_notification text="['Astrid Order', 'You need ' + $Price.formatted.default + ' Cr to order an Astrid.']" sound="notification_warning"/>
+            </do_elseif>
+            <do_else>
+              <transfer_money from="faction.player" to="faction.ownerless" amount="$Price"/>
+              <set_value name="$OrderCount" operation="add" exact="1"/>
+              <debug_text text="'Astrid Order: order ' + $OrderCount + ' for ' + $Station.knownname + ' in ' + $Station.sector.knownname" filter="general"/>
+              <signal_cue_instantly cue="Order" param="table[$station = $Station, $number = $OrderCount]"/>
+            </do_else>
+            <raise_lua_event name="'AstridOrder.updated'"/>
+          </actions>
+        </cue>
+
+        <!-- ============ One order ============ -->
+
+        <cue name="Order" instantiate="true" namespace="this">
+          <conditions>
+            <event_cue_signalled/>
+          </conditions>
+          <actions>
+            <set_value name="$OrderCue" exact="this"/>
+            <set_value name="$Dest" exact="event.param.$station"/>
+            <set_value name="$Number" exact="event.param.$number"/>
+            <set_value name="$Label" exact="'Astrid #' + $Number"/>
+            <set_value name="$Ship" exact="null"/>
+            <set_value name="$Courier" exact="null"/>
+            <set_value name="$Arrived" exact="false"/>
+            <set_value name="$Delivered" exact="false"/>
+            <set_value name="$Status" exact="$Label + ': being built for ' + $Dest.knownname + ' (' + $Dest.sector.knownname + ')'"/>
+            <append_to_list name="Main.$Orders" exact="this"/>
+            <signal_cue_instantly cue="PublishStatus"/>
+            <show_notification text="['Astrid Order', $Label + ' ordered.', 'Delivery to ' + $Dest.knownname]" sound="notification_achievement"/>
+            <write_to_logbook category="general" title="'Astrid Order: ' + $Label + ' ordered for delivery to ' + $Dest.knownname + ' (' + $Dest.sector.knownname + '). Price ' + Main.$Price.formatted.default + ' Cr.'" interaction="showonmap" object="$Dest"/>
+          </actions>
+          <cues>
+
+            <!-- Build: after the vanilla build time the ship appears at the closest NPC wharf -->
+            <cue name="Build">
+              <delay exact="Main.$BuildTime"/>
+              <actions>
+                <find_station name="$Wharf" wharf="true" sortbygatedistanceto="$Dest" space="player.galaxy" checkoperational="true">
+                  <match_relation_to faction="faction.player" comparison="ge" relation="dock"/>
+                  <match owner="faction.player" negate="true"/>
+                </find_station>
+
+                <do_if value="@$Wharf.isoperational">
+                  <find_dockingbay name="$WharfDock" object="$Wharf">
+                    <match_dock size="tag.dock_m" free="true" storage="false"/>
+                  </find_dockingbay>
+                  <do_if value="@$WharfDock.isoperational">
+                    <create_ship name="$Ship" macro="macro.ship_gen_m_yacht_01_a_macro" sector="$Wharf.sector" dock="$WharfDock">
+                      <owner exact="faction.civilian" overridenpc="true"/>
+                      <loadout>
+                        <level exact="1.0"/>
+                      </loadout>
+                    </create_ship>
+                  </do_if>
+                  <do_else>
+                    <create_ship name="$Ship" macro="macro.ship_gen_m_yacht_01_a_macro" sector="$Wharf.sector">
+                      <owner exact="faction.civilian" overridenpc="true"/>
+                      <loadout>
+                        <level exact="1.0"/>
+                      </loadout>
+                      <safepos object="$Wharf" radius="2km"/>
+                    </create_ship>
+                  </do_else>
+                  <set_value name="$From" exact="$Wharf.knownname + ' (' + $Wharf.sector.knownname + ')'"/>
+                </do_if>
+                <do_else>
+                  <!-- No NPC wharf: start close to the destination instead -->
+                  <create_ship name="$Ship" macro="macro.ship_gen_m_yacht_01_a_macro" sector="$Dest.sector">
+                    <owner exact="faction.civilian" overridenpc="true"/>
+                    <loadout>
+                      <level exact="1.0"/>
+                    </loadout>
+                    <safepos object="$Dest" min="5km" max="10km" radius="2km"/>
+                  </create_ship>
+                  <set_value name="$From" exact="$Dest.sector.knownname"/>
+                </do_else>
+
+                <do_if value="not @$Ship.isoperational">
+                  <debug_text text="'Astrid Order: could not create the ship for order ' + $Number" filter="error"/>
+                  <set_value name="$Status" exact="$Label + ': could not be built (see debug log)'"/>
+                  <signal_cue_instantly cue="AddHistory" param="$Status"/>
+                  <signal_cue cue="Finish"/>
+                </do_if>
+                <do_else>
+                  <!-- Courier pilot -->
+                  <create_cue_actor name="$Courier" cue="$OrderCue">
+                    <select faction="faction.argon" tags="tag.elitepilot"/>
+                    <owner exact="faction.civilian"/>
+                  </create_cue_actor>
+                  <set_entity_traits entity="$Courier" missionactor="true" customhandler="true"/>
+                  <assign_control_entity actor="$Courier" object="$Ship" post="controlpost.aipilot" init="true" transfer="true"/>
+
+                  <create_mission cue="$OrderCue" name="'Astrid delivery: ' + $Label" description="'A courier is flying your new Astrid from ' + $From + ' to ' + $Dest.knownname + ' (' + $Dest.sector.knownname + '). It travels unprotected: if it is destroyed before the handover, the payment is lost.'" type="missiontype.plot" faction="faction.player" difficulty="level.trivial" abortable="false">
+                    <briefing>
+                      <objective step="1" action="objective.protect" object="$Ship"/>
+                    </briefing>
+                  </create_mission>
+                  <set_objective_from_briefing cue="$OrderCue" step="1"/>
+
+                  <set_value name="$Status" exact="$Label + ': en route from ' + $From + ' to ' + $Dest.knownname + ' (' + $Dest.sector.knownname + ')'"/>
+                  <signal_cue_instantly cue="PublishStatus"/>
+                  <show_notification text="['Astrid Order', $Label + ' is built.', 'The courier is on the way to ' + $Dest.knownname]" sound="notification_achievement"/>
+                  <signal_cue cue="Fly"/>
+                </do_else>
+              </actions>
+            </cue>
+
+            <!-- Transit -->
+            <cue name="Fly">
+              <conditions>
+                <event_cue_signalled/>
+              </conditions>
+              <actions>
+                <create_order object="$Ship" id="'DockAndWait'" default="true">
+                  <param name="destination" value="$Dest"/>
+                  <param name="waittime" value="30min"/>
+                </create_order>
+              </actions>
+              <cues>
+
+                <!-- Re-issue the dock order if it was dropped (e.g. no free dock) -->
+                <cue name="Fly_Reissue" checkinterval="60s" instantiate="true">
+                  <conditions>
+                    <check_value value="not $Arrived and @$Ship.isoperational and not $Ship.order and $Dest.isoperational"/>
+                  </conditions>
+                  <actions>
+                    <create_order object="$Ship" id="'DockAndWait'" default="true">
+                      <param name="destination" value="$Dest"/>
+                      <param name="waittime" value="30min"/>
+                    </create_order>
+                  </actions>
+                </cue>
+
+                <!-- Docked at the destination -->
+                <cue name="Fly_Docked" checkinterval="5s">
+                  <conditions>
+                    <check_value value="not $Arrived and @$Ship.isoperational and $Ship.container == $Dest"/>
+                  </conditions>
+                  <actions>
+                    <set_value name="$Where" exact="'docked at ' + $Dest.knownname"/>
+                    <signal_cue cue="Arrive"/>
+                  </actions>
+                </cue>
+
+                <!-- Close to the destination but no dock for 10 minutes: hand over where it waits -->
+                <cue name="Fly_Near" checkinterval="30s">
+                  <conditions>
+                    <check_value value="not $Arrived and @$Ship.isoperational and $Ship.sector == $Dest.sector and $Ship.distanceto.{$Dest} lt 5km"/>
+                  </conditions>
+                  <delay exact="10min"/>
+                  <actions>
+                    <do_if value="not $Arrived and @$Ship.isoperational and $Ship.container != $Dest">
+                      <set_value name="$Where" exact="'waiting next to ' + $Dest.knownname + ' (no free dock)'"/>
+                      <signal_cue cue="Arrive"/>
+                    </do_if>
+                  </actions>
+                </cue>
+
+                <!-- Destination lost: hand over where the ship is -->
+                <cue name="Fly_DestLost" checkinterval="10s">
+                  <conditions>
+                    <check_value value="not $Arrived and @$Ship.isoperational and not $Dest.isoperational"/>
+                  </conditions>
+                  <actions>
+                    <set_value name="$Where" exact="'waiting in ' + $Ship.sector.knownname + ' (the destination station is gone)'"/>
+                    <signal_cue cue="Arrive"/>
+                  </actions>
+                </cue>
+
+                <!-- Courier asks for help when attacked; at most once every 2.5 minutes -->
+                <cue name="Fly_HelpCall" instantiate="false">
+                  <conditions>
+                    <event_object_attacked object="$Ship"/>
+                    <check_value value="$Ship.owner != faction.player"/>
+                  </conditions>
+                  <actions>
+                    <set_value name="$HelpText" exact="'This is the courier of ' + $Label + '. I am under attack in ' + $Ship.sector.knownname + '! Requesting assistance!'"/>
+                    <show_notification text="['Astrid Order', $Label + ' is under attack!', $Ship.sector.knownname]" sound="notification_warning"/>
+                    <write_to_logbook category="general" title="'Astrid Order: ' + $HelpText" interaction="showonmap" object="$Ship"/>
+                    <do_if value="not player.isinconversation and not player.isinfullscreenmenu and not player.isscreenshotmode">
+                      <play_cutscene key="'ShowPilot'" targetmonitor="true" timeout="8s" caption="$Label + ' - Under attack'">
+                        <param name="npcref" object="$Courier"/>
+                      </play_cutscene>
+                    </do_if>
+                  </actions>
+                  <delay exact="150s"/>
+                  <actions>
+                    <reset_cue cue="this"/>
+                  </actions>
+                </cue>
+
+            <!-- The cues below listen to $Ship and $Courier, so they must only become active once those
+                 exist: they are sub-cues of Fly, which Build signals after creating them. -->
+
+            <!-- Destroyed before the handover: money is lost -->
+            <cue name="Destroyed">
+              <conditions>
+                <event_object_destroyed object="$Ship"/>
+                <check_value value="not $Delivered"/>
+              </conditions>
+              <actions>
+                <set_value name="$LostIn" exact="@event.object.sector.knownname"/>
+                <set_value name="$Status" exact="$Label + ': destroyed before delivery' + (if $LostIn then ' in ' + $LostIn else '') + '. The payment is lost.'"/>
+                <show_notification text="['Astrid Order', $Label + ' was destroyed.', 'The payment is lost.']" sound="notification_warning"/>
+                <write_to_logbook category="general" title="'Astrid Order: ' + $Status"/>
+                <remove_mission cue="$OrderCue" type="failed"/>
+                <signal_cue_instantly cue="AddHistory" param="$Status"/>
+                <signal_cue cue="Finish"/>
+              </actions>
+            </cue>
+
+            <!-- Arrived: courier calls the player for the handover -->
+            <cue name="Arrive">
+              <conditions>
+                <event_cue_signalled/>
+              </conditions>
+              <actions>
+                <set_value name="$Arrived" exact="true"/>
+                <set_value name="$Status" exact="$Label + ': ' + $Where + ', waiting for you to receive it'"/>
+                <signal_cue_instantly cue="PublishStatus"/>
+                <write_to_logbook category="general" title="'Astrid Order: ' + $Label + ' has arrived and is ' + $Where + '. Talk to the courier to receive it.'" interaction="showonmap" object="$Ship"/>
+                <update_mission cue="$OrderCue">
+                  <interaction>
+                    <button text="'Contact courier'"/>
+                  </interaction>
+                </update_mission>
+              </actions>
+              <cues>
+
+                <!-- The call; repeated every 5 minutes until the handover -->
+                <cue name="Call" instantiate="true">
+                  <conditions>
+                    <event_cue_signalled/>
+                  </conditions>
+                  <actions>
+                    <do_if value="not player.isinconversation and not player.isinfullscreenmenu and not player.isscreenshotmode">
+                      <play_cutscene key="'ShowPilot'" targetmonitor="true" timeout="md.$InteractiveMissionOfferTimeout" caption="$Label + ' - Ready for handover'">
+                        <interaction text="{1002,13004}" param="$Courier" param2="'AstridOrder_Handover_Callback'"/>
+                        <param name="npcref" object="$Courier"/>
+                      </play_cutscene>
+                    </do_if>
+                    <show_notification text="['Astrid Order', $Label + ' has arrived.', 'Contact the courier to receive it.']" sound="notification_achievement"/>
+                  </actions>
+                </cue>
+                <!-- First call a moment after arriving, once Call is listening -->
+                <cue name="Call_First">
+                  <delay exact="1s"/>
+                  <actions>
+                    <signal_cue cue="Call"/>
+                  </actions>
+                </cue>
+                <!-- Same timing pattern as rml_deliver_fleet TransferFleetInteractiveNotification_Repeat -->
+                <cue name="Call_Repeat" checktime="parent.time + 5min" checkinterval="5min" instantiate="true">
+                  <actions>
+                    <signal_cue cue="Call"/>
+                  </actions>
+                </cue>
+
+                <cue name="Call_Accepted" instantiate="true">
+                  <conditions>
+                    <event_player_interaction param="$Courier" param2="'AstridOrder_Handover_Callback'"/>
+                  </conditions>
+                  <actions>
+                    <start_conversation actor="$Courier" conversation="AstridOrder_Handover"/>
+                  </actions>
+                </cue>
+
+                <cue name="Call_MissionButton" instantiate="true">
+                  <conditions>
+                    <event_briefing_interact_button_clicked cue="$OrderCue"/>
+                  </conditions>
+                  <actions>
+                    <start_conversation actor="$Courier" conversation="AstridOrder_Handover"/>
+                  </actions>
+                </cue>
+
+              </cues>
+            </cue>
+
+            <!-- Conversation with the courier (also when the player calls the ship during transit) -->
+            <cue name="Talk_Start" instantiate="true">
+              <conditions>
+                <event_conversation_started actor="$Courier"/>
+              </conditions>
+              <actions>
+                <do_if value="$Arrived and @$Ship.isoperational">
+                  <add_player_choice text="'Receive the Astrid'" section="astrid_receive" position="left"/>
+                  <add_player_choice text="'Not now'" section="astrid_later" position="right"/>
+                </do_if>
+                <do_else>
+                  <add_player_choice text="'Carry on to ' + $Dest.knownname" section="astrid_later" position="right"/>
+                </do_else>
+              </actions>
+            </cue>
+
+            <cue name="Talk_Section" instantiate="true">
+              <conditions>
+                <event_conversation_next_section actor="$Courier"/>
+              </conditions>
+              <actions>
+                <do_if value="event.param == 'astrid_receive' and $Arrived and @$Ship.isoperational">
+                  <!-- Courier leaves the ship, then the ship becomes the player's, without crew -->
+                  <set_value name="$Delivered" exact="true"/>
+                  <cancel_all_orders object="$Ship"/>
+                  <dismiss_control_entity actor="$Courier" object="$Ship"/>
+                  <do_if value="$Courier.room">
+                    <remove_actor_from_room actor="$Courier"/>
+                  </do_if>
+                  <run_actions ref="md.LIB_Generic.TransferShipOwnership">
+                    <param name="Ship" value="$Ship"/>
+                    <param name="Faction" value="faction.player"/>
+                  </run_actions>
+
+                  <set_value name="$Status" exact="$Label + ': delivered (' + $Ship.knownname + ' ' + $Ship.idcode + ')'"/>
+                  <show_notification text="['Astrid Order', 'You are now the owner of ' + $Ship.knownname + '.', 'It has no crew yet.']" sound="notification_achievement"/>
+                  <write_to_logbook category="general" title="'Astrid Order: you received ' + $Ship.knownname + ' (' + $Ship.idcode + ') in ' + $Ship.sector.knownname + '. It has no crew yet.'" interaction="showonmap" object="$Ship"/>
+                  <remove_mission cue="$OrderCue" type="completed"/>
+                  <signal_cue_instantly cue="AddHistory" param="$Status"/>
+                  <signal_cue cue="Finish"/>
+                </do_if>
+              </actions>
+            </cue>
+
+              </cues>
+            </cue>
+
+            <!-- End of the order -->
+            <cue name="Finish">
+              <conditions>
+                <event_cue_signalled/>
+              </conditions>
+              <delay exact="2s"/>
+              <actions>
+                <remove_from_list name="Main.$Orders" exact="$OrderCue"/>
+                <signal_cue_instantly cue="PublishStatus"/>
+                <cancel_cue cue="$OrderCue"/>
+              </actions>
+            </cue>
+
+          </cues>
+        </cue>
+
+      </cues>
+    </cue>
+  </cues>
+</mdscript>

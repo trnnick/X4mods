@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<diff>
+  <add sel="/materiallibrary">
+    <collection name="khaak_hybrid_batteries">
+      <!-- Asgard variant: same as vanilla fx_p2_mining_01 (beam colour lives in the mesh vertex colours, not here) -->
+      <material name="khb_beam_atf" shader="p1_complex_unlit_uvdistort" blendmode="ADDITIVE" preview="none">
+        <properties>
+          <property type="BitMap" name="diffuse_map" value="assets\fx\textures\bullets_fx_master" />
+          <property type="Float" name="diffuseStr" value="1.0" />
+          <property type="BitMap" name="diffuse2_map" value="assets\textures\fx\missile_booster_01_diff" />
+          <property type="Float" name="diffuse2Str" value="1.0" />
+          <property type="BitMap" name="uvoffset_map" value="assets\textures\fx\fx_p2_warp_01_normal" />
+          <property type="Integer" name="dblend1" value="5" />
+          <property type="Float" name="base_brightness_shift" value="8.0" />
+          <property type="Float" name="base_saturation_shift" value="1" />
+          <property type="Float" name="base_hue_shift" value="0.0" />
+          <property type="Float" name="base_contrast_shift" value="1.0" />
+          <property type="Float" name="uvoffsetstr" value="0.02" />
+          <property type="Float" name="uvoffset_tiling" value="0.25" />
+          <property type="Float" name="uvoffset_tiling_v" value="0.25" />
+          <property type="Float" name="uvoffsetspeed_u" value="-2" />
+          <property type="Float" name="uvoffsetspeed_v" value="0" />
+          <property type="Float" name="uvoffset_blur" value="0" />
+          <property type="Float" name="alphaStr" value="1.0" />
+          <property type="Float" name="alpha2Str" value="1.0" />
+          <property type="Float" name="camera_fade_range_near_start" value="0.0" />
+          <property type="Float" name="camera_fade_range_near_end" value="1.0" />
+          <property type="Float" name="camera_fade_range_far_start" value="100000.0" />
+          <property type="Float" name="camera_fade_range_far_end" value="120000.0" />
+          <property type="Float" name="softparticle_range_min" value="0.0" />
+          <property type="Float" name="softparticle_range_max" value="0.0" />
+          <property type="Color" name="color_emissive" r="255" g="255" b="255" a="255" value="(color 255 255 255)" />
+          <property type="Float" name="angle_fade_speed" value="1.0" />
+          <property type="Float" name="angle_fade_offset" value="0.0" />
+        </properties>
+      </material>
+      <!-- Ray variant: blue-purple (~260), 300 - 40 -->
+      <material name="khb_beam_bor" shader="p1_complex_unlit_uvdistort" blendmode="ADDITIVE" preview="none">
+        <properties>
+          <property type="BitMap" name="diffuse_map" value="assets\fx\textures\bullets_fx_master" />
+          <property type="Float" name="diffuseStr" value="1.0" />
+          <property type="BitMap" name="diffuse2_map" value="assets\textures\fx\missile_booster_01_diff" />
+          <property type="Float" name="diffuse2Str" value="1.0" />
+          <property type="BitMap" name="uvoffset_map" value="assets\textures\fx\fx_p2_warp_01_normal" />
+          <property type="Integer" name="dblend1" value="5" />
+          <property type="Float" name="base_brightness_shift" value="8.0" />
+          <property type="Float" name="base_saturation_shift" value="1" />
+          <property type="Float" name="base_hue_shift" value="0.0" />
+          <property type="Float" name="base_contrast_shift" value="1.0" />
+          <property type="Float" name="uvoffsetstr" value="0.02" />
+          <property type="Float" name="uvoffset_tiling" value="0.25" />
+          <property type="Float" name="uvoffset_tiling_v" value="0.25" />
+          <property type="Float" name="uvoffsetspeed_u" value="-2" />
+          <property type="Float" name="uvoffsetspeed_v" value="0" />
+          <property type="Float" name="uvoffset_blur" value="0" />
+          <property type="Float" name="alphaStr" value="1.0" />
+          <property type="Float" name="alpha2Str" value="1.0" />
+          <property type="Float" name="camera_fade_range_near_start" value="0.0" />
+          <property type="Float" name="camera_fade_range_near_end" value="1.0" />
+          <property type="Float" name="camera_fade_range_far_start" value="100000.0" />
+          <property type="Float" name="camera_fade_range_far_end" value="120000.0" />
+          <property type="Float" name="softparticle_range_min" value="0.0" />
+          <property type="Float" name="softparticle_range_max" value="0.0" />
+          <property type="Color" name="color_emissive" r="255" g="255" b="255" a="255" value="(color 255 255 255)" />
+          <property type="Float" name="angle_fade_speed" value="1.0" />
+          <property type="Float" name="angle_fade_offset" value="0.0" />
+        </properties>
+      </material>
+    </collection>
+  </add>
+</diff>

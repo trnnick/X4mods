@@ -1,0 +1,1176 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Raider Invasions - spawns a raider force (ships, optionally stations) in a player chosen sector.
+  The request comes from ui/raider_invasions_map.lua as scalar values on the player entity blackboard,
+  followed by AddUITriggeredEvent("RaiderInvasions", "launch").
+
+  Blackboard values (all on player.entity):
+    $raider_invasions_faction    string  'xenon' | 'khaak' | 'scaleplate' | 'yaki'
+    $raider_invasions_sector     sector component
+    $raider_invasions_c1..c6     number  ships per class slot (see $Factions.$<faction>.$slots)
+    $raider_invasions_platforms  number  Xenon defence platforms
+    $raider_invasions_hives      number  Kha'ak hives
+    $raider_invasions_miners     number  Xenon SE miners
+    $raider_invasions_hangar_s/_m number S / M ships docked in each Scale Plate carrier
+    $raider_invasions_result     string  (written by MD, read by Lua) message shown in the panel when a launch has no mission
+-->
+<mdscript name="RaiderInvasions" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="md.xsd">
+  <cues>
+
+    <!-- ================================================================== -->
+    <!-- Manager: static data + bookkeeping. Lives in the savegame.          -->
+    <!-- ================================================================== -->
+    <cue name="Hub" version="1">
+      <conditions>
+        <check_any>
+          <event_cue_signalled cue="md.Setup.Start"/>
+          <event_game_loaded/>
+        </check_any>
+      </conditions>
+      <actions>
+        <!-- Active invasions: list of table[$faction, $sector, $ships, $stations, $start] -->
+        <set_value name="$Invasions" exact="[]"/>
+        <!-- static data lives in a library so it is rebuilt on every load and mod updates reach existing saves -->
+        <run_actions ref="md.RaiderInvasions.InitData"/>
+      </actions>
+      <cues>
+
+        <!-- Rebuild the static data on every load (Hub itself only runs once per save) -->
+        <cue name="Reload" instantiate="true">
+          <conditions>
+            <event_game_loaded/>
+          </conditions>
+          <actions>
+            <do_if value="not md.RaiderInvasions.Hub.$Invasions?">
+              <set_value name="md.RaiderInvasions.Hub.$Invasions" exact="[]"/>
+            </do_if>
+            <run_actions ref="md.RaiderInvasions.InitData"/>
+          </actions>
+        </cue>
+
+        <!-- ============================================================== -->
+        <!-- Launch request from the map menu                                -->
+        <!-- ============================================================== -->
+        <cue name="Launch" instantiate="true">
+          <conditions>
+            <event_ui_triggered screen="'RaiderInvasions'" control="'launch'"/>
+          </conditions>
+          <actions>
+            <set_value name="$Faction"   exact="@player.entity.$raider_invasions_faction"/>
+            <set_value name="$WantMission" exact="@player.entity.$raider_invasions_mission == 1"/>
+            <set_value name="$WantRewards" exact="@player.entity.$raider_invasions_rewards == 1"/>
+            <set_value name="$Sector"    exact="@player.entity.$raider_invasions_sector"/>
+            <set_value name="$C1" exact="if @player.entity.$raider_invasions_c1 then player.entity.$raider_invasions_c1 else 0"/>
+            <set_value name="$C2" exact="if @player.entity.$raider_invasions_c2 then player.entity.$raider_invasions_c2 else 0"/>
+            <set_value name="$C3" exact="if @player.entity.$raider_invasions_c3 then player.entity.$raider_invasions_c3 else 0"/>
+            <set_value name="$C4" exact="if @player.entity.$raider_invasions_c4 then player.entity.$raider_invasions_c4 else 0"/>
+            <set_value name="$C5" exact="if @player.entity.$raider_invasions_c5 then player.entity.$raider_invasions_c5 else 0"/>
+            <set_value name="$C6" exact="if @player.entity.$raider_invasions_c6 then player.entity.$raider_invasions_c6 else 0"/>
+            <set_value name="$Counts" exact="[$C1, $C2, $C3, $C4, $C5, $C6]"/>
+            <set_value name="$Platforms" exact="@player.entity.$raider_invasions_platforms"/>
+            <set_value name="$Hives"     exact="@player.entity.$raider_invasions_hives"/>
+            <set_value name="$Miners"    exact="@player.entity.$raider_invasions_miners"/>
+            <set_value name="$HangarS"   exact="if @player.entity.$raider_invasions_hangar_s then player.entity.$raider_invasions_hangar_s else 0"/>
+            <set_value name="$HangarM"   exact="if @player.entity.$raider_invasions_hangar_m then player.entity.$raider_invasions_hangar_m else 0"/>
+
+            <!-- consume the request -->
+            <do_if value="player.entity.$raider_invasions_mission?"><remove_value name="player.entity.$raider_invasions_mission"/></do_if>
+            <do_if value="player.entity.$raider_invasions_rewards?"><remove_value name="player.entity.$raider_invasions_rewards"/></do_if>
+            <do_if value="player.entity.$raider_invasions_faction?"><remove_value name="player.entity.$raider_invasions_faction"/></do_if>
+            <do_if value="player.entity.$raider_invasions_sector?"><remove_value name="player.entity.$raider_invasions_sector"/></do_if>
+            <do_if value="player.entity.$raider_invasions_c1?"><remove_value name="player.entity.$raider_invasions_c1"/></do_if>
+            <do_if value="player.entity.$raider_invasions_c2?"><remove_value name="player.entity.$raider_invasions_c2"/></do_if>
+            <do_if value="player.entity.$raider_invasions_c3?"><remove_value name="player.entity.$raider_invasions_c3"/></do_if>
+            <do_if value="player.entity.$raider_invasions_c4?"><remove_value name="player.entity.$raider_invasions_c4"/></do_if>
+            <do_if value="player.entity.$raider_invasions_c5?"><remove_value name="player.entity.$raider_invasions_c5"/></do_if>
+            <do_if value="player.entity.$raider_invasions_c6?"><remove_value name="player.entity.$raider_invasions_c6"/></do_if>
+            <do_if value="player.entity.$raider_invasions_platforms?"><remove_value name="player.entity.$raider_invasions_platforms"/></do_if>
+            <do_if value="player.entity.$raider_invasions_hives?"><remove_value name="player.entity.$raider_invasions_hives"/></do_if>
+            <do_if value="player.entity.$raider_invasions_miners?"><remove_value name="player.entity.$raider_invasions_miners"/></do_if>
+            <do_if value="player.entity.$raider_invasions_hangar_s?"><remove_value name="player.entity.$raider_invasions_hangar_s"/></do_if>
+            <do_if value="player.entity.$raider_invasions_hangar_m?"><remove_value name="player.entity.$raider_invasions_hangar_m"/></do_if>
+
+            <set_value name="$Success" exact="false"/>
+            <set_value name="$Info" exact="table[]"/>
+            <set_value name="$DataOk" exact="@md.RaiderInvasions.Hub.$PaintPools.count gt 0"/>
+            <do_if value="not $DataOk">
+              <!-- the Manager cue still holds the data of an older version of the mod (first load after an update) -->
+              <set_value name="player.entity.$raider_invasions_result" exact="'stale'"/>
+              <write_to_logbook category="upkeep" title="{7727,25}" text="{7727,84}"/>
+              <set_value name="$Sector" exact="null"/>
+            </do_if>
+            <do_if value="$DataOk and $Faction and $Sector and @$Sector.isclass.sector">
+              <run_actions ref="md.RaiderInvasions.Invade" result="$Success">
+                <param name="Faction"   value="$Faction"/>
+                <param name="Sector"    value="$Sector"/>
+                <param name="Counts"    value="$Counts"/>
+                <param name="Platforms" value="$Platforms"/>
+                <param name="Hives"     value="$Hives"/>
+                <param name="Miners"    value="$Miners"/>
+                <param name="HangarS"   value="$HangarS"/>
+                <param name="HangarM"   value="$HangarM"/>
+                <param name="Info"      value="$Info"/>
+              </run_actions>
+            </do_if>
+
+            <do_if value="$Success">
+              <set_value name="$LogTitle" exact="{7727,23}"/>
+              <set_value name="$LogText"  exact="{7727,24} + ' ' + $Sector.knownname"/>
+            </do_if>
+            <do_else>
+              <set_value name="$LogTitle" exact="{7727,25}"/>
+              <set_value name="$LogText"  exact="{7727,26}"/>
+            </do_else>
+            <write_to_logbook category="upkeep" title="$LogTitle" text="$LogText"/>
+
+            <!-- Scale Plate: keep giving the fleet new attack targets (with or without a mission) -->
+            <do_if value="$Success and $Info.$retarget?">
+              <signal_objects object="player.galaxy" param="'raider_invasions_retarget'" param2="$Info.$retarget"/>
+            </do_if>
+
+            <!-- a mission, or a "reinforcements arrived" message when the invasion has nothing to clear -->
+            <do_if value="$Success">
+              <do_if value="$Info.$mission and $WantMission">
+                <set_value name="player.entity.$raider_invasions_result" exact="''"/>
+                <set_value name="$Info.$rewards" exact="$WantRewards"/>
+                <signal_objects object="player.galaxy" param="'raider_invasions_mission'" param2="$Info"/>
+              </do_if>
+              <do_elseif value="$Info.$mission">
+                <!-- would have had a mission, but the player turned it off: only the launch logbook entry above -->
+                <set_value name="player.entity.$raider_invasions_result" exact="''"/>
+              </do_elseif>
+              <do_else>
+                <set_value name="$Msg" exact="$Info.$label + {7727,80} + $Sector.knownname + {7727,73}"/>
+                <set_value name="player.entity.$raider_invasions_result" exact="'reinforce'"/>
+                <set_value name="player.entity.$raider_invasions_result_faction" exact="$Faction"/>
+                <set_value name="player.entity.$raider_invasions_result_sector" exact="$Sector.knownname"/>
+                <write_to_logbook category="upkeep" title="{7727,81}" text="$Msg"/>
+              </do_else>
+            </do_if>
+          </actions>
+        </cue>
+
+        <!-- ============================================================== -->
+        <!-- Mission: one instance per invasion that has something to clear. -->
+        <!-- Signalled by Launch with the Invade info table as parameter.    -->
+        <!-- ============================================================== -->
+        <cue name="Mission" instantiate="true" namespace="this">
+          <conditions>
+            <event_object_signalled object="player.galaxy" param="'raider_invasions_mission'"/>
+          </conditions>
+          <actions>
+            <set_value name="$Info" exact="event.param2"/>
+            <set_value name="$Sector" exact="$Info.$sector"/>
+            <set_value name="$StartOwner" exact="$Info.$sectorowner"/>
+            <set_value name="$Highlighted" exact="false"/>
+
+            <create_group groupname="$Targets"/>
+            <do_for_each name="$T" in="$Info.$targets">
+              <do_if value="$T.exists">
+                <add_to_group groupname="$Targets" object="$T"/>
+              </do_if>
+            </do_for_each>
+
+            <!-- "Enable rewards" off in the panel: the mission gives nothing -->
+            <set_value name="$Reward" exact="[]"/>
+            <do_if value="@$Info.$rewards">
+              <run_actions ref="md.RaiderInvasions.RollReward" result="$Reward">
+                <param name="Difficulty" value="$Info.$difficulty"/>
+                <param name="Owner" value="$StartOwner"/>
+              </run_actions>
+            </do_if>
+            <set_value name="$RewardText" exact="''"/>
+            <do_for_each name="$R" in="$Reward">
+              <do_if value="$RewardText != ''">
+                <set_value name="$RewardText" exact="$RewardText + ', '"/>
+              </do_if>
+              <substitute_text text="$RewardPart" source="{7727,86}">
+                <replace string="'$AMOUNT$'" with="$R.$amount"/>
+                <replace string="'$WARE$'" with="$R.$ware.name"/>
+              </substitute_text>
+              <set_value name="$RewardText" exact="$RewardText + $RewardPart"/>
+            </do_for_each>
+
+            <set_value name="$Level" exact="level.medium"/>
+            <do_if value="$Info.$difficulty == 1"><set_value name="$Level" exact="level.veryeasy"/></do_if>
+            <do_elseif value="$Info.$difficulty == 2"><set_value name="$Level" exact="level.easy"/></do_elseif>
+            <do_elseif value="$Info.$difficulty == 4"><set_value name="$Level" exact="level.hard"/></do_elseif>
+            <do_elseif value="$Info.$difficulty == 5"><set_value name="$Level" exact="level.veryhard"/></do_elseif>
+
+            <set_value name="$MissionName" exact="{7727,56} + $Sector.knownname"/>
+            <set_value name="$BaseDesc" exact="{7727,57} + $Info.$label + {7727,58} + $Sector.knownname + {7727,59} + $Info.$difficulty + {7727,60}"/>
+            <set_value name="$Total" exact="$Targets.count"/>
+            <set_value name="$Dead" exact="[]"/>
+            <run_actions ref="md.RaiderInvasions.CountTypes" result="$Types">
+              <param name="Targets" value="$Info.$targets"/>
+            </run_actions>
+            <set_value name="$TypeNames" exact="$Types.$names"/>
+            <set_value name="$TypeInitial" exact="$Types.$counts"/>
+            <set_value name="$MissionDesc" exact="$BaseDesc + '\n' + $Info.$forcetext"/>
+
+            <create_mission cue="this" name="$MissionName" description="$MissionDesc" difficulty="$Level" faction="faction.player" type="missiontype.fight" abortable="true" rewardtext="$RewardText">
+              <briefing>
+                <objective step="1" action="objective.destroy" text="{7727,89}"/>
+              </briefing>
+            </create_mission>
+
+            <do_if value="$Targets.count gt 0">
+              <run_actions ref="md.RaiderInvasions.UpdateObjectives">
+                <param name="Mission" value="this"/>
+                <param name="Names" value="$TypeNames"/>
+                <param name="Counts" value="$TypeInitial"/>
+                <param name="Initial" value="$TypeInitial"/>
+                <param name="Group" value="$Targets"/>
+                <param name="Total" value="$Total"/>
+                <param name="TotalText" value="{7727,89}"/>
+              </run_actions>
+            </do_if>
+
+          </actions>
+          <cues>
+
+            <!-- every target already gone when the mission starts (child cues are only active after the parent's actions, so this cannot be a signal) -->
+            <cue name="EmptyAtStart">
+              <conditions>
+                <check_value value="$Targets.count == 0"/>
+              </conditions>
+              <actions>
+                <signal_cue cue="Complete"/>
+              </actions>
+            </cue>
+
+            <!-- a target is cleared when it is destroyed, or when it is captured / abandoned (owner change: boarding, crew bail) -->
+            <cue name="Destroyed" instantiate="true">
+              <conditions>
+                <check_any>
+                  <event_object_destroyed group="$Targets"/>
+                  <event_object_changed_owner group="$Targets"/>
+                </check_any>
+              </conditions>
+              <actions>
+                <!-- one instance per kill, so simultaneous kills are not missed; the destroyed object is still in the group at event time -->
+                <do_if value="not $Dead.indexof.{event.object}">
+                  <append_to_list name="$Dead" exact="event.object"/>
+                </do_if>
+                <remove_from_group group="$Targets" object="event.object"/>
+                <do_if value="$Targets.count == 0">
+                  <signal_cue cue="Complete"/>
+                </do_if>
+                <do_else>
+                  <run_actions ref="md.RaiderInvasions.CountTypes" result="$Now">
+                    <param name="Targets" value="$Info.$targets"/>
+                    <param name="Dead" value="$Dead"/>
+                    <param name="FixedNames" value="$TypeNames"/>
+                  </run_actions>
+                  <run_actions ref="md.RaiderInvasions.UpdateObjectives">
+                    <param name="Mission" value="parent"/>
+                    <param name="Names" value="$Now.$names"/>
+                    <param name="Counts" value="$Now.$counts"/>
+                    <param name="Initial" value="$TypeInitial"/>
+                    <param name="Group" value="$Targets"/>
+                    <param name="Total" value="$Total"/>
+                    <param name="TotalText" value="{7727,89}"/>
+                  </run_actions>
+                </do_else>
+              </actions>
+            </cue>
+
+            <cue name="Complete">
+              <conditions>
+                <event_cue_signalled/>
+              </conditions>
+              <actions>
+                <do_for_each name="$R" in="$Reward">
+                  <add_inventory entity="player.entity" ware="$R.$ware" exact="$R.$amount"/>
+                </do_for_each>
+                <set_value name="$DoneText" exact="{7727,69} + $Info.$label + {7727,70} + $Sector.knownname + {7727,71}"/>
+                <set_value name="$DoneLine" exact="$DoneText"/>
+                <do_if value="$RewardText != ''">
+                  <set_value name="$DoneLine" exact="$DoneText + ' ' + {7727,78} + $RewardText"/>
+                </do_if>
+                <write_to_logbook category="missions" title="{7727,75}" text="$DoneLine"/>
+                <show_notification text="$DoneLine"/>
+                <remove_mission cue="parent" type="completed"/>
+                <cancel_cue cue="parent"/>
+              </actions>
+            </cue>
+
+            <!-- Only a sector that had an owner at launch can fail, and only when another faction takes it over -->
+            <cue name="OwnerLost" checkinterval="30s">
+              <conditions>
+                <!-- becoming ownerless (e.g. the owner lost its admin centres) does not fail; only another faction taking the sector does -->
+                <check_value value="$StartOwner and $Sector.owner and $Sector.owner != faction.ownerless and $Sector.owner != $StartOwner"/>
+              </conditions>
+              <actions>
+                <write_to_logbook category="missions" title="{7727,77}" text="{7727,74}"/>
+                <remove_mission cue="parent" type="failed" reason="{7727,74}"/>
+                <cancel_cue cue="parent"/>
+              </actions>
+            </cue>
+
+            <cue name="Aborted">
+              <conditions>
+                <event_mission_aborted cue="parent"/>
+              </conditions>
+              <actions>
+                <write_to_logbook category="missions" title="{7727,76}" text="{7727,72} + $Sector.knownname + {7727,73}"/>
+                <remove_mission cue="parent" type="aborted"/>
+                <cancel_cue cue="parent"/>
+              </actions>
+            </cue>
+
+          </cues>
+        </cue>
+
+
+        <!-- ============================================================== -->
+        <!-- Drop bookkeeping entries once everything of an invasion is gone -->
+        <!-- ============================================================== -->
+        <!-- ============================================================== -->
+        <!-- Scale Plate re-targeting: one instance per Scale Plate invasion. -->
+        <!-- Their Attack order ends when its target list is used up and the  -->
+        <!-- default Patrol ignores non-hostile factions, so idle leads get a -->
+        <!-- new Attack order from a fresh sector search.                    -->
+        <!-- ============================================================== -->
+        <cue name="RetargetScalePlate" instantiate="true" namespace="this">
+          <conditions>
+            <event_object_signalled object="player.galaxy" param="'raider_invasions_retarget'"/>
+          </conditions>
+          <actions>
+            <set_value name="$Sector" exact="event.param2.$sector"/>
+            <set_value name="$Owner" exact="event.param2.$owner"/>
+            <set_value name="$Leads" exact="event.param2.$leads.clone"/>
+          </actions>
+          <cues>
+            <cue name="RetargetTick" checkinterval="75s" instantiate="true">
+              <conditions>
+                <check_value value="$Leads?"/>
+              </conditions>
+              <actions>
+                <set_value name="$Idle" exact="[]"/>
+                <do_all exact="$Leads.count" counter="$i" reverse="true">
+                  <set_value name="$L" exact="$Leads.{$i}"/>
+                  <!-- dead, captured or abandoned leads leave the list -->
+                  <do_if value="not $L.exists or $L.owner != $Owner">
+                    <remove_value name="$Leads.{$i}"/>
+                  </do_if>
+                  <do_elseif value="$L.sector == $Sector and @$L.order.id != 'Attack'">
+                    <append_to_list name="$Idle" exact="$L"/>
+                  </do_elseif>
+                </do_all>
+                <do_if value="$Leads.count == 0">
+                  <cancel_cue cue="RetargetScalePlate"/>
+                </do_if>
+                <do_elseif value="$Idle.count gt 0">
+                  <!-- no targets left: they stay on their default Patrol -->
+                  <run_actions ref="md.RaiderInvasions.OrderScalePlateAttack">
+                    <param name="Ships" value="$Idle"/>
+                    <param name="Sector" value="$Sector"/>
+                    <param name="Owner" value="$Owner"/>
+                  </run_actions>
+                </do_elseif>
+              </actions>
+            </cue>
+          </cues>
+        </cue>
+
+        <cue name="Cleanup" instantiate="true" checkinterval="10min">
+          <conditions>
+            <check_value value="md.RaiderInvasions.Hub.$Invasions.count gt 0"/>
+          </conditions>
+          <actions>
+            <!-- drop dead objects from every entry (keeps long-lived invasions small), then drop empty entries -->
+            <do_all exact="md.RaiderInvasions.Hub.$Invasions.count" counter="$i" reverse="true">
+              <set_value name="$Entry" exact="md.RaiderInvasions.Hub.$Invasions.{$i}"/>
+              <do_all exact="$Entry.$ships.count" counter="$k" reverse="true">
+                <do_if value="not $Entry.$ships.{$k}.exists">
+                  <remove_value name="$Entry.$ships.{$k}"/>
+                </do_if>
+              </do_all>
+              <do_all exact="$Entry.$stations.count" counter="$k" reverse="true">
+                <do_if value="not $Entry.$stations.{$k}.exists">
+                  <remove_value name="$Entry.$stations.{$k}"/>
+                </do_if>
+              </do_all>
+              <do_if value="$Entry.$ships.count == 0 and $Entry.$stations.count == 0">
+                <remove_value name="md.RaiderInvasions.Hub.$Invasions.{$i}"/>
+              </do_if>
+            </do_all>
+          </actions>
+        </cue>
+
+      </cues>
+    </cue>
+
+    <!-- ================================================================== -->
+    <!-- Library: static data, published to md.RaiderInvasions.Hub.        -->
+    <!-- Called when Hub first runs and on every game load.                 -->
+    <!-- ================================================================== -->
+    <library name="InitData" purpose="run_actions">
+      <actions>
+        <!-- ===== Ship classes per faction. Slot n here = blackboard $raider_invasions_c<n> = slider n in the UI.
+                   Each entry is a one-ship definition for md.LIB_Create_Ships.SpawnShipsByDefinition. ===== -->
+        <set_value name="$XenonDefinitions" exact="table[]"/>
+        <!-- PE uses the mod's PE-only ship definition (libraries/ships.xml): vanilla xenon_frigate_m mixes in B, and creating by macro gives no pilot or loadout. fighter_s keeps the vanilla N / M / F split -->
+        <set_value name="$XenonDefinitions.$xen_I"      exact="table[$ship = 'xenon_carrier_xl']"/>
+        <set_value name="$XenonDefinitions.$xen_K"      exact="table[$ship = 'xenon_destroyer_xl']"/>
+        <set_value name="$XenonDefinitions.$xen_H"      exact="table[$ship = 'xenon_terraformer_l']"/>
+        <set_value name="$XenonDefinitions.$xen_PE"     exact="table[$ship = 'raider_invasions_xenon_pe']"/>
+        <set_value name="$XenonDefinitions.$xen_B"      exact="table[$ship = 'xenon_corvette_m']"/>
+        <set_value name="$XenonDefinitions.$xen_fight"  exact="table[$ship = 'xenon_fighter_s']"/>
+
+        <set_value name="$KhaakDefinitions" exact="table[]"/>
+        <set_value name="$KhaakDefinitions.$kha_ravager"   exact="table[$ship = 'khaak_destroyer_l']"/>
+        <set_value name="$KhaakDefinitions.$kha_guard"     exact="table[$ship = 'khaak_fighter_m']"/>
+        <set_value name="$KhaakDefinitions.$kha_protector" exact="table[$ship = 'khaak_fighter_s_leader']"/>
+        <set_value name="$KhaakDefinitions.$kha_forager"   exact="table[$ship = 'khaak_fighter_s_escort']"/>
+
+        <set_value name="$KhaakSpawnEffects" exact="table[
+                   {class.ship_s} = 'jump_jumpin_khaak',
+                   {class.ship_m} = 'jump_jumpin_khaak',
+                   {class.ship_l} = 'jump_jumpin_capship',
+                   {class.ship_xl} = 'jump_jumpin_capship']"/>
+
+        <!-- Yaki (Cradle of Humanity). Only strings here; faction.yaki is only evaluated when launching a Yaki invasion. -->
+        <set_value name="$YakiDefinitions" exact="table[]"/>
+        <set_value name="$YakiDefinitions.$yak_corvette" exact="table[$ship = 'yaki_corvette_m']"/>
+        <set_value name="$YakiDefinitions.$yak_fighter"  exact="table[$ship = 'yaki_fighter_s']"/>
+
+        <!-- Scale Plate Pact: select based (see SpawnSelectGroup); an entry with $ref uses that ship definition directly. Resolves to the ship definitions that list scaleplate: teladi_carrier_xl, sca_plunderer (L), sca_scavenger (M, Minotaur Raider), raider_invasions_sca_escort_s (S, mod definition). The carrier docks the same S and M ships in its hangars. -->
+        <set_value name="$ScalePlateDefinitions" exact="table[]"/>
+        <set_value name="$ScalePlateDefinitions.$sp_carrier"    exact="table[$tags = [tag.military, tag.carrier],   $size = class.ship_xl]"/>
+        <set_value name="$ScalePlateDefinitions.$sp_raider"     exact="table[$ref = 'sca_scavenger']" comment="vanilla Scale Plate M plunderer definition: Minotaur Raider"/>
+        <set_value name="$ScalePlateDefinitions.$sp_fighter"    exact="table[$ref = 'raider_invasions_sca_escort_s']" comment="mod definition (libraries/ships.xml): sca_escort_s, 80% Teladi fighter / 10% Argon scout / 10% Teladi scout"/>
+        <set_value name="$ScalePlateDefinitions.$sp_plunderer"  exact="table[$tags = [tag.plunderer],               $size = class.ship_l]"/>
+
+        <!-- ===== Faction data: $slots lists the definition ID of each slot, in UI order ===== -->
+        <set_value name="$Factions" exact="table[]"/>
+        <set_value name="$Factions.$xenon" exact="table[
+                   $kind = 'definition', $definitions = $XenonDefinitions,
+                   $slots = ['$xen_I', '$xen_K', '$xen_H', '$xen_PE', '$xen_B', '$xen_fight'],
+                   $label = 'Xenon', $weights = [32, 32, 16, 4, 4, 1],
+                   $names = ['Xenon I', 'Xenon K', 'Xenon H', 'Xenon PE', 'Xenon B', 'Xenon N/M/F']]"/>
+        <set_value name="$Factions.$khaak" exact="table[
+                   $kind = 'definition', $definitions = $KhaakDefinitions,
+                   $slots = ['$kha_ravager', '$kha_guard', '$kha_protector', '$kha_forager'],
+                   $label = 'Kha’ak', $weights = [32, 4, 1, 1],
+                   $names = ['Kha’ak Ravager', 'Kha’ak Guard', 'Kha’ak Protector', 'Kha’ak Forager']]"/>
+        <set_value name="$Factions.$yaki" exact="table[
+                   $kind = 'definition', $definitions = $YakiDefinitions,
+                   $slots = ['$yak_corvette', '$yak_fighter'],
+                   $label = 'Yaki', $weights = [4, 1],
+                   $names = ['Yaki Kuraokami', 'Yaki Moreya']]"/>
+        <set_value name="$Factions.$scaleplate" exact="table[
+                   $kind = 'select', $definitions = $ScalePlateDefinitions, $carrierslot = 1,
+                   $slots = ['$sp_carrier', '$sp_plunderer', '$sp_raider', '$sp_fighter'],
+                   $label = 'Scale Plate Pact', $weights = [32, 16, 4, 1],
+                   $names = ['Scale Plate carrier', 'Scale Plate plunderer', 'Scale Plate Minotaur Raider', 'Scale Plate fighter']]"/>
+
+        <!-- ===== Reward data ===== -->
+        <set_value name="$PaintFaction" exact="table[]"/>
+        <set_value name="$PaintFaction.$argon" exact="[ware.paintmod_0002, ware.paintmod_0024, ware.paintmod_0025, ware.paintmod_0026]"/>
+        <set_value name="$PaintFaction.$antigone" exact="[ware.paintmod_0003, ware.paintmod_0027, ware.paintmod_0028, ware.paintmod_0029]"/>
+        <set_value name="$PaintFaction.$teladi" exact="[ware.paintmod_0004, ware.paintmod_0030, ware.paintmod_0031, ware.paintmod_0032]"/>
+        <set_value name="$PaintFaction.$paranid" exact="[ware.paintmod_0009, ware.paintmod_0036, ware.paintmod_0037, ware.paintmod_0038]"/>
+        <set_value name="$PaintFaction.$holyorder" exact="[ware.paintmod_0010, ware.paintmod_0039, ware.paintmod_0040, ware.paintmod_0041]"/>
+        <set_value name="$PaintFaction.$alliance" exact="[ware.paintmod_0011, ware.paintmod_0042, ware.paintmod_0043, ware.paintmod_0044]"/>
+        <set_value name="$PaintFaction.$ministry" exact="[ware.paintmod_0012, ware.paintmod_0045, ware.paintmod_0046, ware.paintmod_0047]"/>
+        <set_value name="$PaintFaction.$hatikvah" exact="[ware.paintmod_0007, ware.paintmod_0013, ware.paintmod_0021, ware.paintmod_0022, ware.paintmod_0023]"/>
+        <set_value name="$PaintFaction.$terran" exact="[ware.paintmod_0117, ware.paintmod_0118, ware.paintmod_0119]"/>
+        <set_value name="$PaintFaction.$boron" exact="[ware.paintmod_0191]"/>
+        <set_value name="$PaintFaction.$split" exact="[ware.paintmod_0090, ware.paintmod_0091, ware.paintmod_0092]"/>
+        <set_value name="$PaintFaction.$freesplit" exact="[ware.paintmod_0089, ware.paintmod_0094]"/>
+        <set_value name="$PaintFaction.$fallensplit" exact="[ware.paintmod_0093]"/>
+        <set_value name="$PaintFaction.$trinity" exact="[ware.paintmod_0102]"/>
+        <set_value name="$PaintFaction.$court" exact="[ware.paintmod_0088, ware.paintmod_0095, ware.paintmod_0096]"/>
+        <set_value name="$PaintFaction.$buccaneers" exact="[ware.paintmod_0103, ware.paintmod_0104]"/>
+        <set_value name="$PaintFaction.$loanshark" exact="[ware.paintmod_0126]"/>
+        <set_value name="$PaintFaction.$scavenger" exact="[ware.paintmod_0127]"/>
+        <set_value name="$PaintFaction.$pioneers" exact="[ware.paintmod_0120, ware.paintmod_0121, ware.paintmod_0122]"/>
+        <set_value name="$PaintFaction.$kaori" exact="[ware.paintmod_0059]"/>
+        <set_value name="$PaintFaction.$xenon" exact="[ware.paintmod_0154]"/>
+        <set_value name="$PaintPool1" exact="[ware.paintmod_0081, ware.paintmod_0086, ware.paintmod_0087, ware.paintmod_0116, ware.paintmod_0166, ware.paintmod_0192, ware.paintmod_0193, ware.paintmod_0194, ware.paintmod_0200, ware.paintmod_0201, ware.paintmod_0202, ware.paintmod_0203, ware.paintmod_0204, ware.paintmod_0205, ware.paintmod_0206, ware.paintmod_0207, ware.paintmod_0210, ware.paintmod_0211, ware.paintmod_0212, ware.paintmod_0216, ware.paintmod_0224, ware.paintmod_0225, ware.paintmod_0229, ware.paintmod_0230, ware.paintmod_0238, ware.paintmod_0244, ware.paintmod_0255, ware.paintmod_0256, ware.paintmod_0258, ware.paintmod_0259, ware.paintmod_0263, ware.paintmod_0264, ware.paintmod_0282, ware.paintmod_0283, ware.paintmod_0284, ware.paintmod_0290, ware.paintmod_0291]"/>
+        <set_value name="$PaintPool2" exact="[ware.paintmod_0071, ware.paintmod_0073, ware.paintmod_0078, ware.paintmod_0084, ware.paintmod_0085, ware.paintmod_0129, ware.paintmod_0132, ware.paintmod_0134, ware.paintmod_0137, ware.paintmod_0140, ware.paintmod_0141, ware.paintmod_0145, ware.paintmod_0148, ware.paintmod_0149, ware.paintmod_0155, ware.paintmod_0156, ware.paintmod_0157, ware.paintmod_0160, ware.paintmod_0162, ware.paintmod_0164, ware.paintmod_0174, ware.paintmod_0176, ware.paintmod_0179, ware.paintmod_0183, ware.paintmod_0186, ware.paintmod_0187, ware.paintmod_0189, ware.paintmod_0190, ware.paintmod_0195, ware.paintmod_0196, ware.paintmod_0199, ware.paintmod_0208, ware.paintmod_0209, ware.paintmod_0213, ware.paintmod_0214, ware.paintmod_0215, ware.paintmod_0217, ware.paintmod_0219, ware.paintmod_0223, ware.paintmod_0227, ware.paintmod_0228, ware.paintmod_0231, ware.paintmod_0232, ware.paintmod_0233, ware.paintmod_0236, ware.paintmod_0237, ware.paintmod_0239, ware.paintmod_0240, ware.paintmod_0243, ware.paintmod_0245, ware.paintmod_0246, ware.paintmod_0247, ware.paintmod_0248, ware.paintmod_0249, ware.paintmod_0251, ware.paintmod_0252, ware.paintmod_0253, ware.paintmod_0254, ware.paintmod_0257, ware.paintmod_0260, ware.paintmod_0261, ware.paintmod_0262, ware.paintmod_0265, ware.paintmod_0268, ware.paintmod_0269, ware.paintmod_0270, ware.paintmod_0272, ware.paintmod_0274, ware.paintmod_0275, ware.paintmod_0276, ware.paintmod_0278, ware.paintmod_0286, ware.paintmod_0287, ware.paintmod_0288, ware.paintmod_0289]"/>
+        <set_value name="$PaintPool3" exact="[ware.paintmod_0082, ware.paintmod_0128, ware.paintmod_0130, ware.paintmod_0131, ware.paintmod_0133, ware.paintmod_0135, ware.paintmod_0136, ware.paintmod_0138, ware.paintmod_0139, ware.paintmod_0142, ware.paintmod_0143, ware.paintmod_0144, ware.paintmod_0146, ware.paintmod_0147, ware.paintmod_0150, ware.paintmod_0152, ware.paintmod_0153, ware.paintmod_0158, ware.paintmod_0159, ware.paintmod_0161, ware.paintmod_0163, ware.paintmod_0165, ware.paintmod_0167, ware.paintmod_0168, ware.paintmod_0169, ware.paintmod_0170, ware.paintmod_0171, ware.paintmod_0172, ware.paintmod_0173, ware.paintmod_0175, ware.paintmod_0177, ware.paintmod_0178, ware.paintmod_0180, ware.paintmod_0181, ware.paintmod_0182, ware.paintmod_0184, ware.paintmod_0185, ware.paintmod_0188, ware.paintmod_0197, ware.paintmod_0198, ware.paintmod_0218, ware.paintmod_0220, ware.paintmod_0221, ware.paintmod_0222, ware.paintmod_0226, ware.paintmod_0234, ware.paintmod_0235, ware.paintmod_0241, ware.paintmod_0242, ware.paintmod_0250, ware.paintmod_0266, ware.paintmod_0267, ware.paintmod_0271, ware.paintmod_0273, ware.paintmod_0277, ware.paintmod_0279, ware.paintmod_0280, ware.paintmod_0281, ware.paintmod_0285, ware.paintmod_0292]"/>
+        <set_value name="$PaintPools" exact="[$PaintPool1, $PaintPool2, $PaintPool3]"/>
+        <set_value name="$ModTypes" exact="['$engine', '$shield', '$ship', '$weapon']"/>
+        <set_value name="$ModBasics" exact="table[
+                   $engine = [ware.modpart_extendedfuelcontainer, ware.modpart_nividiumoxide],
+                   $shield = [ware.modpart_tuningsoftware],
+                   $ship = [ware.modpart_nividiumcrystallite],
+                   $weapon = [ware.modpart_highenergycatalyst, ware.modpart_tuningsoftware]]"/>
+        <set_value name="$ModTiers" exact="table[
+                   $engine = [ware.modpart_enginefuelinjector_t1, ware.modpart_enginefuelinjector_t2, ware.modpart_enginefuelinjector_t3],
+                   $shield = [ware.modpart_shieldgeneratorcoil_t1, ware.modpart_shieldgeneratorcoil_t2, ware.modpart_shieldgeneratorcoil_t3],
+                   $ship = [ware.modpart_shipnanoweave_t1, ware.modpart_shipnanoweave_t2, ware.modpart_shipnanoweave_t3],
+                   $weapon = [ware.modpart_weaponchamber_t1, ware.modpart_weaponchamber_t2, ware.modpart_weaponchamber_t3]]"/>
+        <set_value name="$Seminars" exact="[
+                   [ware.inv_seminar_piloting_2, ware.inv_seminar_management_2],
+                   [ware.inv_seminar_piloting_3, ware.inv_seminar_management_3],
+                   [ware.inv_seminar_piloting_4, ware.inv_seminar_management_4]]"/>
+        <!-- publish -->
+        <set_value name="md.RaiderInvasions.Hub.$XenonDefinitions" exact="$XenonDefinitions"/>
+        <set_value name="md.RaiderInvasions.Hub.$KhaakDefinitions" exact="$KhaakDefinitions"/>
+        <set_value name="md.RaiderInvasions.Hub.$KhaakSpawnEffects" exact="$KhaakSpawnEffects"/>
+        <set_value name="md.RaiderInvasions.Hub.$YakiDefinitions" exact="$YakiDefinitions"/>
+        <set_value name="md.RaiderInvasions.Hub.$ScalePlateDefinitions" exact="$ScalePlateDefinitions"/>
+        <set_value name="md.RaiderInvasions.Hub.$Factions" exact="$Factions"/>
+        <set_value name="md.RaiderInvasions.Hub.$PaintFaction" exact="$PaintFaction"/>
+        <set_value name="md.RaiderInvasions.Hub.$PaintPool1" exact="$PaintPool1"/>
+        <set_value name="md.RaiderInvasions.Hub.$PaintPool2" exact="$PaintPool2"/>
+        <set_value name="md.RaiderInvasions.Hub.$PaintPool3" exact="$PaintPool3"/>
+        <set_value name="md.RaiderInvasions.Hub.$PaintPools" exact="$PaintPools"/>
+        <set_value name="md.RaiderInvasions.Hub.$ModTypes" exact="$ModTypes"/>
+        <set_value name="md.RaiderInvasions.Hub.$ModBasics" exact="$ModBasics"/>
+        <set_value name="md.RaiderInvasions.Hub.$ModTiers" exact="$ModTiers"/>
+        <set_value name="md.RaiderInvasions.Hub.$Seminars" exact="$Seminars"/>
+      </actions>
+    </library>
+
+    <!-- ================================================================== -->
+    <!-- Library: a safe position towards the sector centre                  -->
+    <!-- Result: position                                                    -->
+    <!-- ================================================================== -->
+    <library name="FindPosition" purpose="run_actions">
+      <params>
+        <param name="Sector"/>
+        <param name="Yaw"/>
+        <param name="MinFactor" default="0.1f"/>
+        <param name="MaxFactor" default="0.3f"/>
+        <param name="Radius"    default="4km"/>
+      </params>
+      <actions>
+        <set_value name="$Core" exact="$Sector.coreposition"/>
+        <set_value name="$CoreSize" exact="$Sector.coresize"/>
+        <do_if value="$CoreSize lt 20km">
+          <set_value name="$CoreSize" exact="20km"/>
+        </do_if>
+        <set_value name="$Dist" min="$CoreSize * $MinFactor" max="$CoreSize * $MaxFactor"/>
+        <get_safe_pos result="$Pos" sector="$Sector" radius="$Radius"
+                      x="$Core.x + sin($Yaw) * $Dist"
+                      y="$Core.y + [-2km, 2km].randominrange"
+                      z="$Core.z + cos($Yaw) * $Dist"
+                      allowyaxis="false"/>
+        <do_if value="not $Pos">
+          <set_value name="$Pos" exact="$Core"/>
+        </do_if>
+        <return value="$Pos"/>
+      </actions>
+    </library>
+
+    <!-- ================================================================== -->
+    <!-- Library: spawn one ship by ship selection (no refs)            -->
+    <!-- Result: the ship (or null), also appended to ResultList. -->
+    <!-- ================================================================== -->
+    <library name="SpawnSelectGroup" purpose="run_actions">
+      <params>
+        <param name="Definition"/>
+        <param name="Faction"/>
+        <param name="Sector"/>
+        <param name="Position"/>
+        <param name="Rotation"/>
+        <param name="ResultList"/>
+      </params>
+      <actions>
+        <set_value name="$Lead" exact="null"/>
+        <do_if value="$Definition.$ref?">
+          <create_ship name="$Lead" ref="$Definition.$ref" sector="$Sector">
+            <loadout>
+              <quantity exact="1.0">
+                <variation exact="0.0"/>
+              </quantity>
+              <quality exact="0.8"/>
+            </loadout>
+            <owner exact="$Faction" overridenpc="true"/>
+            <safepos value="$Position"/>
+            <rotation value="$Rotation"/>
+          </create_ship>
+        </do_if>
+        <do_else>
+          <create_ship name="$Lead" sector="$Sector">
+            <select faction="$Faction" tags="$Definition.$tags" size="$Definition.$size" required="false"/>
+            <loadout>
+              <quantity exact="1.0">
+                <variation exact="0.0"/>
+              </quantity>
+              <quality exact="0.8"/>
+            </loadout>
+            <owner exact="$Faction" overridenpc="true"/>
+            <safepos value="$Position"/>
+            <rotation value="$Rotation"/>
+          </create_ship>
+        </do_else>
+        <do_if value="$Lead">
+          <append_to_list name="$ResultList" exact="$Lead"/>
+        </do_if>
+        <return value="$Lead"/>
+      </actions>
+    </library>
+
+    <!-- ================================================================== -->
+    <!-- Library: Scale Plate attack orders. Targets: stations, then ships,  -->
+    <!-- in the sector that are not Scale Plate, ownerless or allied.        -->
+    <!-- Result: number of targets found (0 = no orders given).             -->
+    <!-- ================================================================== -->
+    <library name="OrderScalePlateAttack" purpose="run_actions">
+      <params>
+        <param name="Ships"/>
+        <param name="Sector"/>
+        <param name="Owner"/>
+      </params>
+      <actions>
+        <set_value name="$Targets" exact="[]"/>
+        <find_station name="$TStations" space="$Sector" multiple="true" sortbydistanceto="$Ships.{1}"/>
+        <do_if value="@$TStations.count gt 0">
+          <do_for_each name="$T" in="$TStations">
+            <do_if value="$T.exists and $T.owner and $T.owner != $Owner and $T.owner != faction.ownerless and not $Owner.hasrelation.ally.{$T.owner} and $Targets.count lt 25">
+              <append_to_list name="$Targets" exact="$T"/>
+            </do_if>
+          </do_for_each>
+        </do_if>
+        <set_value name="$ShipClasses" exact="[class.ship_xl, class.ship_l, class.ship_m, class.ship_s]"/>
+        <do_for_each name="$Class" in="$ShipClasses">
+          <set_value name="$TShips" exact="null"/>
+          <find_ship name="$TShips" space="$Sector" multiple="true" class="$Class" docked="false" sortbydistanceto="$Ships.{1}"/>
+          <do_if value="@$TShips.count gt 0">
+            <do_for_each name="$T" in="$TShips">
+              <do_if value="$T.exists and $T.owner and $T.owner != $Owner and $T.owner != faction.ownerless and not $Owner.hasrelation.ally.{$T.owner} and $Targets.count lt 60">
+                <append_to_list name="$Targets" exact="$T"/>
+              </do_if>
+            </do_for_each>
+          </do_if>
+        </do_for_each>
+        <do_if value="$Targets.count gt 0">
+          <do_for_each name="$Atk" in="$Ships">
+            <!-- common target for the whole fleet: closest station (listed first), else closest ship -->
+            <create_order object="$Atk" id="'Attack'" immediate="true">
+              <param name="primarytarget" value="$Targets.{1}"/>
+              <param name="secondarytargets" value="$Targets"/>
+              <param name="checkrelation" value="false"/>
+              <param name="pursuetargets" value="false"/>
+              <param name="allowothertargets" value="true"/>
+            </create_order>
+          </do_for_each>
+        </do_if>
+        <return value="$Targets.count"/>
+      </actions>
+    </library>
+
+    <!-- ================================================================== -->
+    <!-- Library: count the living targets per ship/station name.            -->
+    <!-- Result: table[$names, $counts]. With FixedNames the order and the  -->
+    <!-- set of names stay as given, and finished types stay at count 0.     -->
+    <!-- ================================================================== -->
+    <library name="CountTypes" purpose="run_actions">
+      <params>
+        <param name="Targets" comment="list of all mission targets"/>
+        <param name="Dead" default="null" comment="list of targets already destroyed (they may still exist for a moment)"/>
+        <param name="FixedNames" default="null"/>
+      </params>
+      <actions>
+        <set_value name="$Names" exact="[]"/>
+        <set_value name="$Counts" exact="[]"/>
+        <do_if value="$FixedNames">
+          <do_for_each name="$Nm" in="$FixedNames">
+            <append_to_list name="$Names" exact="$Nm"/>
+            <append_to_list name="$Counts" exact="0"/>
+          </do_for_each>
+        </do_if>
+        <do_for_each name="$T" in="$Targets">
+          <do_if value="$T.exists and not @$Dead.indexof.{$T}">
+            <set_value name="$Nm" exact="$T.macro.name"/>
+            <set_value name="$Ix" exact="$Names.indexof.{$Nm}"/>
+            <do_if value="$Ix gt 0">
+              <set_value name="$Counts.{$Ix}" exact="$Counts.{$Ix} + 1"/>
+            </do_if>
+            <do_elseif value="not $FixedNames">
+              <append_to_list name="$Names" exact="$Nm"/>
+              <append_to_list name="$Counts" exact="1"/>
+            </do_elseif>
+          </do_if>
+        </do_for_each>
+        <return value="table[$names = $Names, $counts = $Counts]"/>
+      </actions>
+    </library>
+
+    <!-- ================================================================== -->
+    <!-- Library: briefing objectives: the total plus one step per type.     -->
+    <!-- Rewritten after every kill (pattern of the vanilla supply missions) -->
+    <!-- ================================================================== -->
+    <library name="UpdateObjectives" purpose="run_actions">
+      <params>
+        <param name="Mission"/>
+        <param name="Names"/>
+        <param name="Counts"/>
+        <param name="Initial"/>
+        <param name="Group"/>
+        <param name="Total"/>
+        <param name="TotalText"/>
+      </params>
+      <actions>
+        <!-- step 1: the total (active objective, progress bar, highlight); steps 2..: one line per ship/station type -->
+        <do_all exact="$Names.count" counter="$i">
+          <set_value name="$Line" exact="'%s: %s of %s left'.[$Names.{$i}, $Counts.{$i}, $Initial.{$i}]"/>
+          <update_mission cue="$Mission">
+            <briefing>
+              <objective step="$i + 1" action="objective.destroy" text="$Line" completed="$Counts.{$i} == 0" silent="true"/>
+            </briefing>
+          </update_mission>
+        </do_all>
+        <do_if value="$Group.count le 10">
+          <set_objective cue="$Mission" step="1" action="objective.destroy" text="$TotalText" group="$Group" silent="true">
+            <progress progress="$Total - $Group.count" max="$Total" text="{30004,1800}"/>
+          </set_objective>
+        </do_if>
+        <do_else>
+          <set_objective cue="$Mission" step="1" action="objective.destroy" text="$TotalText" silent="true">
+            <progress progress="$Total - $Group.count" max="$Total" text="{30004,1800}"/>
+          </set_objective>
+        </do_else>
+      </actions>
+    </library>
+
+    <!-- ================================================================== -->
+    <!-- Library: roll the mission reward. Result: list of table[$ware, $amount] -->
+    <!-- ================================================================== -->
+    <library name="RollReward" purpose="run_actions">
+      <params>
+        <param name="Difficulty"/>
+        <param name="Owner" default="null" comment="sector owner at launch, null when ownerless"/>
+      </params>
+      <actions>
+        <set_value name="$Reward" exact="[]"/>
+
+        <!-- Paints (every difficulty): one random livery of the sector owner, several copies at higher difficulty.
+             No owner or no livery: exactly one paint from the quality pool. -->
+        <set_value name="$PaintList" exact="null"/>
+        <do_if value="$Owner">
+          <set_value name="$Key" exact="'$' + $Owner.id"/>
+          <set_value name="$PaintList" exact="@md.RaiderInvasions.Hub.$PaintFaction.{$Key}"/>
+        </do_if>
+        <do_if value="$PaintList and $PaintList.count gt 0">
+          <set_value name="$PaintAmount" exact="1"/>
+          <do_if value="$Difficulty ge 5"><set_value name="$PaintAmount" exact="4"/></do_if>
+          <do_elseif value="$Difficulty ge 3"><set_value name="$PaintAmount" exact="2"/></do_elseif>
+          <append_to_list name="$Reward" exact="table[$ware = $PaintList.random, $amount = $PaintAmount]"/>
+        </do_if>
+        <do_else>
+          <set_value name="$Quality" exact="1"/>
+          <do_if value="$Difficulty ge 5"><set_value name="$Quality" exact="3"/></do_if>
+          <do_elseif value="$Difficulty ge 3"><set_value name="$Quality" exact="2"/></do_elseif>
+          <set_value name="$Pool" exact="md.RaiderInvasions.Hub.$PaintPools.{$Quality}"/>
+          <append_to_list name="$Reward" exact="table[$ware = $Pool.random, $amount = 1]"/>
+        </do_else>
+
+        <!-- Lottery (difficulty 3-5): one draw. Weights: single part 28, kit 28, rare t3 part 9, seminar level 2 / 3 / 4 = 15 / 4 / 1 -->
+        <do_if value="$Difficulty ge 3">
+          <set_value name="$Roll" min="1" max="85"/>
+          <set_value name="$Type" exact="md.RaiderInvasions.Hub.$ModTypes.random"/>
+          <set_value name="$Tiers" exact="md.RaiderInvasions.Hub.$ModTiers.{$Type}"/>
+          <set_value name="$Basics" exact="md.RaiderInvasions.Hub.$ModBasics.{$Type}"/>
+          <set_value name="$Tier" exact="[1, 2].random"/>
+          <do_if value="$Roll le 28">
+            <append_to_list name="$Reward" exact="table[$ware = $Tiers.{$Tier}, $amount = 1]"/>
+          </do_if>
+          <do_elseif value="$Roll le 56">
+            <do_for_each name="$Basic" in="$Basics">
+              <append_to_list name="$Reward" exact="table[$ware = $Basic, $amount = 1]"/>
+            </do_for_each>
+            <append_to_list name="$Reward" exact="table[$ware = $Tiers.{$Tier}, $amount = 1]"/>
+          </do_elseif>
+          <do_elseif value="$Roll le 65">
+            <append_to_list name="$Reward" exact="table[$ware = $Tiers.{3}, $amount = 1]"/>
+          </do_elseif>
+          <do_else>
+            <set_value name="$SemLevel" exact="1" comment="index into $Seminars: 1 = level 2"/>
+            <do_if value="$Roll gt 84"><set_value name="$SemLevel" exact="3"/></do_if>
+            <do_elseif value="$Roll gt 80"><set_value name="$SemLevel" exact="2"/></do_elseif>
+            <set_value name="$Seminar" exact="md.RaiderInvasions.Hub.$Seminars.{$SemLevel}.random"/>
+            <append_to_list name="$Reward" exact="table[$ware = $Seminar, $amount = 1]"/>
+          </do_else>
+        </do_if>
+        <return value="$Reward"/>
+      </actions>
+    </library>
+
+    <!-- ================================================================== -->
+    <!-- Library: the invasion itself                                        -->
+    <!-- Result: true when at least one ship or station was created          -->
+    <!-- ================================================================== -->
+    <library name="Invade" purpose="run_actions">
+      <params>
+        <param name="Faction"   comment="'xenon' | 'khaak' | 'scaleplate' | 'yaki'"/>
+        <param name="Sector"/>
+        <param name="Counts"    default="[]" comment="ships per class slot"/>
+        <param name="Platforms" default="0"/>
+        <param name="Hives"     default="0"/>
+        <param name="Miners"    default="0"/>
+        <param name="HangarS"   default="0" comment="S ships docked in each Scale Plate carrier"/>
+        <param name="HangarM"   default="0" comment="M ships docked in each Scale Plate carrier"/>
+        <param name="Info"      default="table[]" comment="table filled with the mission data (see the end of this library)"/>
+      </params>
+      <actions>
+        <!-- resolve faction / owner -->
+        <set_value name="$Owner" exact="null"/>
+        <do_if value="$Faction == 'xenon'">
+          <set_value name="$Owner" exact="faction.xenon"/>
+        </do_if>
+        <do_elseif value="$Faction == 'khaak'">
+          <set_value name="$Owner" exact="faction.khaak"/>
+        </do_elseif>
+        <do_elseif value="$Faction == 'scaleplate'">
+          <set_value name="$Owner" exact="faction.scaleplate"/>
+        </do_elseif>
+        <do_elseif value="$Faction == 'yaki'">
+          <set_value name="$Owner" exact="faction.yaki" comment="Cradle of Humanity only; the UI hides this option without the DLC"/>
+        </do_elseif>
+        <do_if value="not $Owner">
+          <debug_text text="'RaiderInvasions: unknown or unavailable faction ' + $Faction" filter="error"/>
+          <return value="false"/>
+        </do_if>
+
+        <set_value name="$FactionKey" exact="'$' + $Faction"/>
+        <set_value name="$Data" exact="md.RaiderInvasions.Hub.$Factions.{$FactionKey}"/>
+        <set_value name="$MinerShips" exact="[]"/>
+        <set_value name="$HivesMade" exact="0"/>
+
+        <!-- ===== does this invasion get a mission? ===== -->
+        <set_value name="$SectorOwner" exact="$Sector.owner"/>
+        <do_if value="$SectorOwner == faction.ownerless">
+          <set_value name="$SectorOwner" exact="null"/>
+        </do_if>
+        <set_value name="$Mission" exact="true"/>
+        <do_if value="$SectorOwner and $SectorOwner == $Owner">
+          <set_value name="$Mission" exact="false" comment="raiders reinforcing their own sector (Xenon in Xenon space)"/>
+        </do_if>
+        <do_elseif value="$Faction == 'yaki'">
+          <do_if value="$SectorOwner == faction.xenon">
+            <set_value name="$Mission" exact="false"/>
+          </do_if>
+          <do_elseif value="$Sector.macro == macro.cluster_112_sector001_macro" comment="Savage Spur I, home of the Yaki HQ">
+            <find_station name="$YakiStations" space="$Sector" owner="faction.yaki" multiple="true"/>
+            <do_for_each name="$YS" in="@$YakiStations">
+              <do_if value="$YS.exists and $YS.isoperational">
+                <set_value name="$Mission" exact="false" comment="HQ still alive"/>
+                <break/>
+              </do_if>
+            </do_for_each>
+          </do_elseif>
+        </do_elseif>
+
+        <set_value name="$Slots" exact="$Data.$slots"/>
+
+        <set_value name="$AllShips" exact="[]"/>
+        <set_value name="$AllStations" exact="[]"/>
+        <set_value name="$OrderShips" exact="[]"/>
+
+        <!-- Fleet and stations are placed on opposite sides of the sector centre -->
+        <set_value name="$FleetYaw" min="0deg" max="360deg"/>
+        <set_value name="$StationYaw" exact="$FleetYaw + 180deg"/>
+
+        <!-- ================= ships: one batch per class slot ================= -->
+        <do_all exact="$Slots.count" counter="$Slot">
+          <set_value name="$DefID" exact="$Slots.{$Slot}"/>
+          <set_value name="$ShipCount" exact="if @$Counts.{$Slot} then $Counts.{$Slot} else 0"/>
+          <do_if value="$ShipCount gt 0">
+            <!-- each class spawns in its own spot near the fleet's side of the sector centre -->
+            <run_actions ref="md.RaiderInvasions.FindPosition" result="$SpawnPos">
+              <param name="Sector" value="$Sector"/>
+              <param name="Yaw" value="$FleetYaw + [-10deg, 10deg].randominrange"/>
+              <param name="MinFactor" value="0.1f"/>
+              <param name="MaxFactor" value="0.12f"/>
+              <param name="Radius" value="2km"/>
+            </run_actions>
+            <set_value name="$Rotation" exact="rotation.[[0deg, 360deg].randominrange, 0deg, 0deg]"/>
+
+            <do_all exact="$ShipCount">
+              <set_value name="$Created" exact="[]"/>
+              <set_value name="$Lead" exact="null"/>
+
+              <do_if value="$Data.$kind == 'definition'">
+                <run_actions ref="md.LIB_Create_Ships.SpawnShipsByDefinition" result="$SpawnResult">
+                  <param name="DefinitionID" value="$DefID"/>
+                  <param name="DefinitionTable" value="$Data.$definitions"/>
+                  <param name="Sector" value="$Sector"/>
+                  <param name="Position" value="$SpawnPos"/>
+                  <param name="Rotation" value="$Rotation"/>
+                  <param name="Owner" value="$Owner"/>
+                  <param name="ResultList" value="$Created"/>
+                  <param name="EffectTable" value="if $Faction == 'khaak' then md.RaiderInvasions.Hub.$KhaakSpawnEffects else null"/>
+                </run_actions>
+                <set_value name="$Lead" exact="$SpawnResult.{1}"/>
+              </do_if>
+              <do_else>
+                <run_actions ref="md.RaiderInvasions.SpawnSelectGroup" result="$Lead">
+                  <param name="Definition" value="$Data.$definitions.{$DefID}"/>
+                  <param name="Faction" value="$Owner"/>
+                  <param name="Sector" value="$Sector"/>
+                  <param name="Position" value="$SpawnPos"/>
+                  <param name="Rotation" value="$Rotation"/>
+                  <param name="ResultList" value="$Created"/>
+                </run_actions>
+              </do_else>
+
+              <do_if value="$Lead">
+                <append_to_list name="$OrderShips" exact="$Lead"/>
+                <!-- Patrol the sector: move.seekenemies targets hostile ships and stations -->
+                <create_order object="$Lead" id="'Patrol'" default="true">
+                  <param name="space" value="$Sector"/>
+                </create_order>
+              </do_if>
+              <!-- Scale Plate carrier hangar: ships created docked (pattern of md/cpu_ship_manager.xml). The Xenon I cannot carry ships. -->
+              <do_if value="$Lead and $Data.$carrierslot? and $Slot == $Data.$carrierslot and ($HangarS gt 0 or $HangarM gt 0)">
+                <set_value name="$HangarSpecs" exact="[
+                           table[$dock = tag.dock_s, $count = $HangarS, $size = class.ship_s, $ref = 'raider_invasions_sca_escort_s'],
+                           table[$dock = tag.dock_m, $count = $HangarM, $size = class.ship_m, $ref = 'sca_scavenger']]"/>
+                <do_for_each name="$Spec" in="$HangarSpecs">
+                  <do_if value="$Spec.$count gt 0">
+                    <set_value name="$Docks" exact="null"/>
+                    <find_dockingbay name="$Docks" object="$Lead" multiple="true">
+                      <match_dock size="$Spec.$dock" storage="true"/>
+                    </find_dockingbay>
+                    <do_if value="@$Docks.count gt 0">
+                      <do_all exact="$Spec.$count">
+                        <do_for_each name="$Dock" in="$Docks">
+                          <do_if value="$Dock.shipstorage.free">
+                            <set_value name="$HangarShip" exact="null"/>
+                            <do_if value="$Spec.$ref?">
+                              <create_ship name="$HangarShip" ref="$Spec.$ref" dock="$Dock">
+                                <owner exact="$Owner" overridenpc="true"/>
+                              </create_ship>
+                            </do_if>
+                            <do_else>
+                              <create_ship name="$HangarShip" dock="$Dock">
+                                <select faction="$Owner" tags="$Spec.$tags" size="$Spec.$size" required="false"/>
+                                <owner exact="$Owner" overridenpc="true"/>
+                              </create_ship>
+                            </do_else>
+                            <do_if value="$HangarShip">
+                              <!-- subordinate of the carrier, so it launches and fights when the carrier engages (vanilla carrier wings) -->
+                              <set_object_commander object="$HangarShip" commander="$Lead" assignment="assignment.attack"/>
+                              <append_to_list name="$AllShips" exact="$HangarShip"/>
+                            </do_if>
+                            <break/>
+                          </do_if>
+                        </do_for_each>
+                      </do_all>
+                    </do_if>
+                  </do_if>
+                </do_for_each>
+              </do_if>
+              <do_for_each name="$NewShip" in="$Created">
+                <append_to_list name="$AllShips" exact="$NewShip"/>
+              </do_for_each>
+            </do_all>
+          </do_if>
+        </do_all>
+
+        <!-- ================= Scale Plate: not hostile to most factions, so order explicit attacks ================= -->
+        <do_if value="$Faction == 'scaleplate' and $OrderShips.count">
+          <run_actions ref="md.RaiderInvasions.OrderScalePlateAttack">
+            <param name="Ships" value="$OrderShips"/>
+            <param name="Sector" value="$Sector"/>
+            <param name="Owner" value="$Owner"/>
+          </run_actions>
+          <!-- Launch starts the RetargetScalePlate cue with these, so the fleet keeps attacking after its first list is used up -->
+          <set_value name="$Info.$retarget" exact="table[$sector = $Sector, $owner = $Owner, $leads = $OrderShips]"/>
+        </do_if>
+        <!-- ================= Xenon: defence platforms ================= -->
+        <do_if value="$Faction == 'xenon'">
+          <set_value name="$PlatformCount" exact="if @$Platforms then $Platforms else 0"/>
+          <do_all exact="$PlatformCount" counter="$p">
+            <run_actions ref="md.RaiderInvasions.FindPosition" result="$StationPos">
+              <param name="Sector" value="$Sector"/>
+              <param name="Yaw" value="$StationYaw + [-60deg, 60deg].randominrange"/>
+              <param name="MinFactor" value="0.1f"/>
+              <param name="MaxFactor" value="0.3f"/>
+              <param name="Radius" value="6km"/>
+            </run_actions>
+
+            <set_value name="$Plan" exact="null"/>
+            <set_value name="$StationMacro" exact="null"/>
+            <get_construction_plan result="$Plan" rawname="$PlanName" faction="faction.xenon" tags="tag.defence"/>
+            <get_module_set_macro result="$StationMacro" race="race.xenon" type="'defence'"/>
+
+            <do_if value="$Plan and $StationMacro">
+              <!-- Turrets, shields etc.: generate and apply the loadout to the sequence BEFORE the station is created -->
+              <generate_loadout sequence="$Plan" level="0.9" result="$Loadouts" faction="faction.xenon"/>
+              <do_all exact="$Loadouts.count" counter="$l">
+                <apply_loadout sequence="$Plan" index="$l" loadout="$Loadouts.{$l}"/>
+              </do_all>
+              <remove_value name="$Loadouts"/>
+
+              <set_value name="$Station" exact="null"/>
+              <create_station name="$Station" macro="$StationMacro" constructionplan="$Plan" rawname="$PlanName" owner="faction.xenon" sector="$Sector" state="componentstate.operational">
+                <safepos value="$StationPos" allowyaxis="false" includeplotbox="true"/>
+              </create_station>
+              <do_if value="$Station">
+                <!-- production wares, missiles, control entities, AI unit -->
+                <signal_objects object="player.galaxy" param="'init station'" param2="$Station" param3="false"/>
+                <append_to_list name="$AllStations" exact="$Station"/>
+              </do_if>
+            </do_if>
+            <do_else>
+              <debug_text text="'RaiderInvasions: no Xenon defence construction plan or module set macro found'" filter="error"/>
+            </do_else>
+          </do_all>
+
+          <!-- ================= Xenon: SE miners (real job ships, vanilla behaviour) ================= -->
+          <set_value name="$MinerCount" exact="if @$Miners then $Miners else 0"/>
+          <do_all exact="$MinerCount" counter="$m">
+            <set_value name="$Miner" exact="null"/>
+            <request_job_ship name="$Miner" job="'xenon_free_miner_m_mineral'" requester="$Sector"/>
+            <do_if value="$Miner">
+              <run_actions ref="md.RaiderInvasions.FindPosition" result="$MinerPos">
+                <param name="Sector" value="$Sector"/>
+                <param name="Yaw" value="$FleetYaw + [-10deg, 10deg].randominrange"/>
+                <param name="MinFactor" value="0.1f"/>
+                <param name="MaxFactor" value="0.12f"/>
+                <param name="Radius" value="2km"/>
+              </run_actions>
+              <spawn_waiting_job_ship ship="$Miner" sector="$Sector">
+                <safepos value="$MinerPos" max="1km" space="$Sector"/>
+              </spawn_waiting_job_ship>
+              <do_if value="$Miner.exists">
+                <append_to_list name="$AllShips" exact="$Miner"/>
+                <append_to_list name="$MinerShips" exact="$Miner"/>
+              </do_if>
+            </do_if>
+          </do_all>
+        </do_if>
+
+        <!-- ================= Kha'ak: hives with weapon platforms ================= -->
+        <do_elseif value="$Faction == 'khaak'">
+          <set_value name="$HiveCount" exact="if @$Hives then $Hives else 0"/>
+          <do_all exact="$HiveCount" counter="$h">
+            <run_actions ref="md.RaiderInvasions.FindPosition" result="$HivePos">
+              <param name="Sector" value="$Sector"/>
+              <param name="Yaw" value="$StationYaw + [-60deg, 60deg].randominrange"/>
+              <param name="MinFactor" value="0.1f"/>
+              <param name="MaxFactor" value="0.3f"/>
+              <param name="Radius" value="12km"/>
+            </run_actions>
+
+            <set_value name="$Hive" exact="null"/>
+            <create_station name="$Hive" sector="$Sector" owner="faction.khaak" macro="macro.landmarks_kha_hive_03_macro" state="componentstate.operational">
+              <safepos value="$HivePos" allowyaxis="false" includeplotbox="true"/>
+            </create_station>
+
+            <do_if value="$Hive">
+              <append_to_list name="$AllStations" exact="$Hive"/>
+              <set_value name="$HivesMade" operation="add"/>
+              <!-- Register with the vanilla Kha'ak manager so it spawns defenders and handles retaliation -->
+              <!-- Depends on vanilla internals (md/khaak_activity.xml): if a game update renames them, say so in the debug log instead of failing silently -->
+              <set_value name="$KhaakHook" exact="md.Khaak_Activity.Manager.$HiveStations?"/>
+              <do_if value="$KhaakHook">
+                <add_to_group groupname="md.Khaak_Activity.Manager.$HiveStations" object="$Hive"/>
+              </do_if>
+              <do_else>
+                <debug_text text="'RaiderInvasions: md.Khaak_Activity.Manager.$HiveStations not found, hive ' + $Hive + ' gets no vanilla defenders'" filter="error"/>
+              </do_else>
+              <signal_objects object="player.galaxy" param="'init station'" param2="$Hive" param3="false"/>
+              <do_if value="$KhaakHook">
+                <signal_cue_instantly cue="md.Khaak_Activity.Manager.StationManager" param="$Hive"/>
+              </do_if>
+
+              <create_position name="$HiveSectorPos" object="$Hive" space="$Sector"/>
+              <set_value name="$PlatformNum" min="6" max="8"/>
+              <do_all exact="$PlatformNum">
+                <set_value name="$Platform" exact="null"/>
+                <create_station name="$Platform" sector="$Sector" owner="faction.khaak" macro="macro.landmarks_kha_weaponplatform_01_macro" state="componentstate.operational">
+                  <!-- The hive reports a very large size, so use the same fixed ring as vanilla -->
+                  <safepos value="$HiveSectorPos" space="$Sector" min="9050m" max="9200m" ignored="$Hive" includefiringrange="false" includeplotbox="false"/>
+                </create_station>
+                <do_if value="$Platform">
+                  <signal_objects object="player.galaxy" param="'init station'" param2="$Platform" param3="false"/>
+                  <append_to_list name="$AllStations" exact="$Platform"/>
+                </do_if>
+              </do_all>
+            </do_if>
+          </do_all>
+        </do_elseif>
+
+        <!-- ================= bookkeeping and mission data ================= -->
+        <do_if value="$AllShips.count or $AllStations.count">
+          <!-- mission targets: every spawned ship (carrier hangar ships included) and station, but not the Xenon miners -->
+          <set_value name="$Targets" exact="[]"/>
+          <do_for_each name="$S" in="$AllShips">
+            <do_if value="$S.exists and not $MinerShips.indexof.{$S}">
+              <append_to_list name="$Targets" exact="$S"/>
+            </do_if>
+          </do_for_each>
+          <do_for_each name="$S" in="$AllStations">
+            <do_if value="$S.exists">
+              <append_to_list name="$Targets" exact="$S"/>
+            </do_if>
+          </do_for_each>
+
+          <!-- difficulty score in S units from the planned counts (see $Factions.$weights); stations and miners do not count -->
+          <set_value name="$Score" exact="0"/>
+          <set_value name="$Force" exact="''"/>
+          <do_all exact="$Slots.count" counter="$k">
+            <set_value name="$N" exact="if @$Counts.{$k} then $Counts.{$k} else 0"/>
+            <do_if value="$N gt 0">
+              <set_value name="$Score" exact="$Score + $N * $Data.$weights.{$k} * (if $Faction == 'khaak' and $k gt 1 then 0.5 else 1)"/>
+              <do_if value="$Data.$carrierslot? and $k == $Data.$carrierslot">
+                <set_value name="$HangarTotal" exact="$N * ($HangarS + $HangarM)"/>
+                <set_value name="$Score" exact="$Score + $N * ($HangarS + $HangarM * 4)"/>
+              </do_if>
+            </do_if>
+          </do_all>
+          <!-- force text: the exact ships that were spawned (carrier hangar ships included, Xenon miners not), grouped by ship name -->
+          <set_value name="$FNames" exact="[]"/>
+          <set_value name="$FCounts" exact="[]"/>
+          <do_for_each name="$S" in="$Targets">
+            <do_if value="$S.isclass.ship">
+              <set_value name="$Nm" exact="$S.macro.name"/>
+              <set_value name="$Ix" exact="$FNames.indexof.{$Nm}"/>
+              <do_if value="$Ix gt 0">
+                <set_value name="$FCounts.{$Ix}" exact="$FCounts.{$Ix} + 1"/>
+              </do_if>
+              <do_else>
+                <append_to_list name="$FNames" exact="$Nm"/>
+                <append_to_list name="$FCounts" exact="1"/>
+              </do_else>
+            </do_if>
+          </do_for_each>
+          <do_all exact="$FNames.count" counter="$j">
+            <do_if value="$Force != ''"><set_value name="$Force" exact="$Force + ', '"/></do_if>
+            <set_value name="$Force" exact="$Force + '%sx %s'.[$FCounts.{$j}, $FNames.{$j}]"/>
+          </do_all>
+          <do_if value="$Faction == 'xenon' and $AllStations.count gt 0">
+            <set_value name="$Force" exact="$Force + ', ' + $AllStations.count + (if $AllStations.count == 1 then {7727,62} else {7727,63})"/>
+          </do_if>
+          <do_elseif value="$Faction == 'khaak' and $HivesMade gt 0">
+            <set_value name="$Force" exact="$Force + ', ' + $HivesMade + (if $HivesMade == 1 then {7727,64} else {7727,65})"/>
+          </do_elseif>
+
+          <set_value name="$Difficulty" exact="5"/>
+          <do_if value="$Score le 73"><set_value name="$Difficulty" exact="1"/></do_if>
+          <do_elseif value="$Score le 145"><set_value name="$Difficulty" exact="2"/></do_elseif>
+          <do_elseif value="$Score le 218"><set_value name="$Difficulty" exact="3"/></do_elseif>
+          <do_elseif value="$Score le 290"><set_value name="$Difficulty" exact="4"/></do_elseif>
+
+          <set_value name="$Info.$mission" exact="$Mission and $Targets.count gt 0"/>
+          <set_value name="$Info.$sector" exact="$Sector"/>
+          <set_value name="$Info.$sectorowner" exact="$SectorOwner"/>
+          <set_value name="$Info.$label" exact="$Data.$label"/>
+          <set_value name="$Info.$targets" exact="$Targets"/>
+          <set_value name="$Info.$score" exact="$Score"/>
+          <set_value name="$Info.$difficulty" exact="$Difficulty"/>
+          <set_value name="$Info.$forcetext" exact="{7727,61} + $Force"/>
+
+          <append_to_list name="md.RaiderInvasions.Hub.$Invasions" exact="table[
+                          $faction = $Faction,
+                          $sector = $Sector,
+                          $ships = $AllShips,
+                          $stations = $AllStations,
+                          $start = player.age]"/>
+          <return value="true"/>
+        </do_if>
+        <return value="false"/>
+      </actions>
+    </library>
+
+  </cues>
+</mdscript>

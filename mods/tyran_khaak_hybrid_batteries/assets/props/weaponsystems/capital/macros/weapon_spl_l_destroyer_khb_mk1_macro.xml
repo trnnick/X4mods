@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<macros>
+  <!-- Vanilla split destroyer main battery model and slot, with Xenon hybrid bullet. -->
+  <macro name="weapon_spl_l_destroyer_khb_mk1_macro" class="weapon">
+    <component ref="weapon_spl_l_destroyer_01_mk1" />
+    <properties>
+      <identification name="{72400,41}" makerrace="split" description="{72400,42}" mk="1" />
+      <bullet class="bullet_khb_spl_l_xen_mk1_macro" />
+      <heat overheat="10000" cooldelay="3" overheatcooldelay="2" coolrate="1100" reenable="8000" />
+      <rotationspeed max="30" />
+      <rotationacceleration max="45" />
+      <hull max="8000" />
+      <sounds>
+        <firing ref="wpn_impulse_l" />
+        <ammoreloadstarted ref="main_battery_reload_01_start" />
+        <ammoreloadfinished ref="main_battery_reload_01_finish" timeoffset="-1" />
+      </sounds>
+    </properties>
+  </macro>
+</macros>

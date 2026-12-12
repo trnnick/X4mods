@@ -1,0 +1,398 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  lib.standoff.position  (geometry only)
+  ======================
+  op 'geom'   : build the station geometry for this ship. Returns table[
+                  $parts, $centres, $radii, $live (targetable), $zone (standoff shell:
+                  operational or under construction), $livecount (zone modules), $concount,
+                  $req  (shell radius per part: standoff for live modules, clearance for wrecks),
+                  $reqp (= $req + $buffer: where new spots are placed),
+                  $centroid (centre of the live modules),
+                  $nx, $ny, $nz (unit normal of the station's main plane, or "up" if not flat),
+                  $flat (true if the station is flat enough for the normal to mean something),
+                  $envr (enclosing radius: furthest shell edge from the centroid) ]
+  op 'advance': from $point, onto the planning shell of the nearest live module (radial), then
+                out of any other shell. Returns table[$pos].
+  op 'inward' : from $point toward the centroid until the first planning shell is touched.
+                Returns table[$pos] (null if the line touches no shell before the centroid).
+  op 'push'   : $point pushed out of every planning shell. Returns table[$pos].
+  op 'route'  : waypoints from $point to $to around the station: a polygon on the enclosing
+                sphere (radius envr / cos 15deg) in
+                steps of at most 30 deg, then $to. Straight if within 30 deg. Every leg is still
+                checked by lib.standoff.path when flown. Returns table[$route].
+  All positions in $space. Vector maths per component (X4 cannot subtract positions).
+-->
+<aiscript name="lib.standoff.position" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="aiscripts.xsd" version="29">
+  <params>
+    <param name="op" default="'geom'"/>
+    <param name="ship"/>
+    <param name="target"/>
+    <param name="space"/>
+    <param name="standoff" default="0"/>
+    <param name="distancemode" default="'centre'"/>
+    <param name="minclearance" default="100"/>
+    <param name="buffer" default="300" comment="New spots are placed this many metres outside the shells. Matches the 300 m within which a waypoint counts as reached, so an arrival can never end inside the zone."/>
+    <param name="flatratio" default="0.8" comment="The normal (thinnest direction) is used when the spread along it is below this fraction of the second axis; only near-round stations (ratio close to 1, normal arbitrary) fall back to the vertical axis"/>
+    <param name="relocnormal" default="true" comment="Use the station plane's normal (else: sector up)"/>
+    <param name="geom" default="null" comment="Result of op 'geom' (for the point operations)"/>
+    <param name="point" default="null"/>
+    <param name="dbg" default="0"/>
+    <param name="who" default="''"/>
+    <param name="to" default="null" comment="op 'route': destination"/>
+  </params>
+  <attention min="unknown">
+    <actions>
+
+      <do_if value="$op != 'geom'">
+        <set_value name="$C" exact="$geom.$centres"/>
+        <set_value name="$RP" exact="$geom.$reqp"/>
+        <set_value name="$P" exact="$point"/>
+
+        <do_if value="$op == 'route'">
+          <set_value name="$G" exact="$geom.$centroid"/>
+          <set_value name="$rv" exact="$geom.$envr / 0.9659258"/>
+          <set_value name="$vx" exact="$P.x - $G.x"/>
+          <set_value name="$vy" exact="$P.y - $G.y"/>
+          <set_value name="$vz" exact="$P.z - $G.z"/>
+          <set_value name="$sl" exact="sqrt($vx * $vx + $vy * $vy + $vz * $vz)"/>
+          <set_value name="$tx" exact="$to.x - $G.x"/>
+          <set_value name="$ty" exact="$to.y - $G.y"/>
+          <set_value name="$tz" exact="$to.z - $G.z"/>
+          <set_value name="$tl" exact="sqrt($tx * $tx + $ty * $ty + $tz * $tz)"/>
+          <set_value name="$route" exact="[]"/>
+          <do_if value="$sl gt 1 and $tl gt 1">
+            <set_value name="$cth" exact="($vx * $tx + $vy * $ty + $vz * $tz) / ($sl * $tl)"/>
+            <set_value name="$k" exact="1"/>
+            <do_if value="$cth lt -0.8660254">
+              <set_value name="$k" exact="6"/>
+            </do_if>
+            <do_elseif value="$cth lt -0.5">
+              <set_value name="$k" exact="5"/>
+            </do_elseif>
+            <do_elseif value="$cth lt 0">
+              <set_value name="$k" exact="4"/>
+            </do_elseif>
+            <do_elseif value="$cth lt 0.5">
+              <set_value name="$k" exact="3"/>
+            </do_elseif>
+            <do_elseif value="$cth lt 0.8660254">
+              <set_value name="$k" exact="2"/>
+            </do_elseif>
+            <do_all exact="$k - 1" counter="$j">
+              <set_value name="$f" exact="($j * 1.0) / $k"/>
+              <set_value name="$px" exact="(1 - $f) * $vx / $sl + $f * $tx / $tl"/>
+              <set_value name="$py" exact="(1 - $f) * $vy / $sl + $f * $ty / $tl"/>
+              <set_value name="$pz" exact="(1 - $f) * $vz / $sl + $f * $tz / $tl"/>
+              <set_value name="$pl" exact="sqrt($px * $px + $py * $py + $pz * $pz)"/>
+              <do_if value="$pl lt 0.001">
+                <!-- opposite sides: go over the normal -->
+                <set_value name="$px" exact="$geom.$nx"/>
+                <set_value name="$py" exact="$geom.$ny"/>
+                <set_value name="$pz" exact="$geom.$nz"/>
+                <set_value name="$pl" exact="1"/>
+              </do_if>
+              <!-- always on the enclosing sphere: a ship starting far out flies inward to the
+                   first waypoint instead of circling the station at its own distance -->
+              <set_value name="$r" exact="$rv"/>
+              <append_to_list name="$route" exact="position.[$G.x + $px / $pl * $r, $G.y + $py / $pl * $r, $G.z + $pz / $pl * $r]"/>
+            </do_all>
+          </do_if>
+          <append_to_list name="$route" exact="$to"/>
+          <return value="table[$route = $route]"/>
+        </do_if>
+
+        <do_if value="$op == 'advance'">
+          <!-- nearest live planning shell (least slack) -->
+          <set_value name="$best" exact="0"/>
+          <set_value name="$bestslack" exact="null"/>
+          <do_all exact="$C.count" counter="$i">
+            <do_if value="$geom.$live.{$i}">
+              <set_value name="$dx" exact="$P.x - $C.{$i}.x"/>
+              <set_value name="$dy" exact="$P.y - $C.{$i}.y"/>
+              <set_value name="$dz" exact="$P.z - $C.{$i}.z"/>
+              <set_value name="$slack" exact="sqrt($dx * $dx + $dy * $dy + $dz * $dz) - $RP.{$i}"/>
+              <do_if value="$bestslack == null or $slack lt $bestslack">
+                <set_value name="$bestslack" exact="$slack"/>
+                <set_value name="$best" exact="$i"/>
+              </do_if>
+            </do_if>
+          </do_all>
+          <do_if value="$best gt 0">
+            <set_value name="$c" exact="$C.{$best}"/>
+            <set_value name="$dx" exact="$P.x - $c.x"/>
+            <set_value name="$dy" exact="$P.y - $c.y"/>
+            <set_value name="$dz" exact="$P.z - $c.z"/>
+            <set_value name="$len" exact="sqrt($dx * $dx + $dy * $dy + $dz * $dz)"/>
+            <do_if value="$len lt 1">
+              <set_value name="$dx" exact="0"/>
+              <set_value name="$dy" exact="1"/>
+              <set_value name="$dz" exact="0"/>
+              <set_value name="$len" exact="1"/>
+            </do_if>
+            <set_value name="$s" exact="$RP.{$best} / $len"/>
+            <set_value name="$P" exact="position.[$c.x + $dx * $s, $c.y + $dy * $s, $c.z + $dz * $s]"/>
+          </do_if>
+          <!-- then out of every other shell (falls through to the push below) -->
+          <set_value name="$op" exact="'push'"/>
+        </do_if>
+
+        <do_if value="$op == 'inward'">
+          <!-- Along P -> centroid (unit u, length L): first shell entry t = (d.u) - sqrt(disc),
+               with d = c - P, disc = (d.u)^2 - (|d|^2 - r^2). -->
+          <set_value name="$G" exact="$geom.$centroid"/>
+          <set_value name="$ux" exact="$G.x - $P.x"/>
+          <set_value name="$uy" exact="$G.y - $P.y"/>
+          <set_value name="$uz" exact="$G.z - $P.z"/>
+          <set_value name="$L" exact="sqrt($ux * $ux + $uy * $uy + $uz * $uz)"/>
+          <do_if value="$L lt 1">
+            <return value="table[$pos = null]"/>
+          </do_if>
+          <set_value name="$ux" exact="$ux / $L"/>
+          <set_value name="$uy" exact="$uy / $L"/>
+          <set_value name="$uz" exact="$uz / $L"/>
+          <set_value name="$tmin" exact="null"/>
+          <do_all exact="$C.count" counter="$i">
+            <set_value name="$dx" exact="$C.{$i}.x - $P.x"/>
+            <set_value name="$dy" exact="$C.{$i}.y - $P.y"/>
+            <set_value name="$dz" exact="$C.{$i}.z - $P.z"/>
+            <set_value name="$du" exact="$dx * $ux + $dy * $uy + $dz * $uz"/>
+            <set_value name="$disc" exact="$du * $du - ($dx * $dx + $dy * $dy + $dz * $dz - $RP.{$i} * $RP.{$i})"/>
+            <do_if value="$disc ge 0">
+              <set_value name="$t" exact="$du - sqrt($disc)"/>
+              <do_if value="$t ge 0 and $t le $L and ($tmin == null or $t lt $tmin)">
+                <set_value name="$tmin" exact="$t"/>
+              </do_if>
+            </do_if>
+          </do_all>
+          <do_if value="$tmin == null">
+            <return value="table[$pos = null]"/>
+          </do_if>
+          <return value="table[$pos = position.[$P.x + $ux * $tmin, $P.y + $uy * $tmin, $P.z + $uz * $tmin]]"/>
+        </do_if>
+
+        <do_if value="$op == 'push'">
+          <do_all exact="6" counter="$pass">
+            <set_value name="$moved" exact="false"/>
+            <do_all exact="$C.count" counter="$i">
+              <set_value name="$c" exact="$C.{$i}"/>
+              <set_value name="$dx" exact="$P.x - $c.x"/>
+              <set_value name="$dy" exact="$P.y - $c.y"/>
+              <set_value name="$dz" exact="$P.z - $c.z"/>
+              <set_value name="$len" exact="sqrt($dx * $dx + $dy * $dy + $dz * $dz)"/>
+              <!-- any point inside a planning shell is pushed out (to exactly its edge, i.e.
+                   $buffer outside the real shell). A relative threshold here would leave small
+                   incursions - inside the real shell but within a few % of the planning shell -
+                   unmoved, while the evaluation already counts them as inside. -->
+              <do_if value="$len lt $RP.{$i} - 1">
+                <do_if value="$len lt 1">
+                  <set_value name="$dx" exact="0"/>
+                  <set_value name="$dy" exact="1"/>
+                  <set_value name="$dz" exact="0"/>
+                  <set_value name="$len" exact="1"/>
+                </do_if>
+                <set_value name="$s" exact="$RP.{$i} / $len"/>
+                <set_value name="$P" exact="position.[$c.x + $dx * $s, $c.y + $dy * $s, $c.z + $dz * $s]"/>
+                <set_value name="$moved" exact="true"/>
+              </do_if>
+            </do_all>
+            <do_if value="not $moved">
+              <break/>
+            </do_if>
+          </do_all>
+          <return value="table[$pos = $P]"/>
+        </do_if>
+        <return value="table[$pos = $P]"/>
+      </do_if>
+
+      <!-- ===== op 'geom' ===== -->
+      <set_value name="$parts" exact="[]"/>
+      <do_if value="$target.isclass.station">
+        <find_object_component name="$parts" object="$target" class="class.module" multiple="true" checkoperational="false"/>
+      </do_if>
+      <do_if value="$parts.count == 0">
+        <set_value name="$parts" exact="[$target]"/>
+      </do_if>
+
+      <set_value name="$shiprad" exact="$ship.size / 2"/>
+      <set_value name="$centres" exact="[]"/>
+      <set_value name="$radii" exact="[]"/>
+      <set_value name="$live" exact="[]"/>
+      <set_value name="$zone" exact="[]"/>
+      <set_value name="$livecount" exact="0"/>
+      <set_value name="$concount" exact="0"/>
+      <do_all exact="$parts.count" counter="$i">
+        <create_position name="$p" object="$parts.{$i}" space="$space"/>
+        <append_to_list name="$centres" exact="$p"/>
+        <append_to_list name="$radii" exact="$parts.{$i}.size / 2"/>
+        <!-- Three classes (scriptproperties "component": isoperational / isconstruction / iswreck):
+               operational        : standoff shell, part of the plane, target
+               under construction : standoff shell (it will soon be live and armed), part of the
+                                    plane; a target only if the game says it can be attacked
+               wreck              : clearance shell only
+             $zone = gets a standoff shell and counts for the plane; $live = can be targeted. -->
+        <set_value name="$isop" exact="$parts.{$i}.isoperational and not @$parts.{$i}.iswreck"/>
+        <set_value name="$iscon" exact="not $isop and @$parts.{$i}.isconstruction"/>
+        <append_to_list name="$zone" exact="$isop or $iscon"/>
+        <append_to_list name="$live" exact="$isop or ($iscon and @$parts.{$i}.canbeattacked)"/>
+        <do_if value="$isop or $iscon">
+          <set_value name="$livecount" operation="add"/>
+        </do_if>
+        <do_if value="$iscon">
+          <set_value name="$concount" operation="add"/>
+        </do_if>
+      </do_all>
+      <do_if value="$livecount == 0">
+        <do_all exact="$parts.count" counter="$i">
+          <set_value name="$live.{$i}" exact="true"/>
+          <set_value name="$zone.{$i}" exact="true"/>
+        </do_all>
+        <set_value name="$livecount" exact="$parts.count"/>
+      </do_if>
+
+      <!-- Shells: standoff for live parts, clearance only for wrecks -->
+      <set_value name="$req" exact="[]"/>
+      <set_value name="$reqp" exact="[]"/>
+      <do_all exact="$parts.count" counter="$i">
+        <set_value name="$r" exact="$radii.{$i}"/>
+        <do_if value="not $zone.{$i}">
+          <set_value name="$q" exact="$r + $shiprad + $minclearance"/>
+        </do_if>
+        <do_elseif value="$distancemode == 'hull'">
+          <set_value name="$q" exact="$r + $standoff + $shiprad"/>
+        </do_elseif>
+        <do_elseif value="$distancemode == 'surface'">
+          <set_value name="$q" exact="$r + $standoff"/>
+        </do_elseif>
+        <do_elseif value="$distancemode == 'ownhull'">
+          <set_value name="$q" exact="[$standoff + $shiprad, $r + $shiprad + $minclearance].max"/>
+        </do_elseif>
+        <do_else>
+          <set_value name="$q" exact="[$standoff, $r + $shiprad + $minclearance].max"/>
+        </do_else>
+        <append_to_list name="$req" exact="$q"/>
+        <append_to_list name="$reqp" exact="$q + $buffer"/>
+      </do_all>
+
+      <!-- Centroid of the live modules (km, to keep the covariance numbers small) -->
+      <set_value name="$mx" exact="0.0"/>
+      <set_value name="$my" exact="0.0"/>
+      <set_value name="$mz" exact="0.0"/>
+      <do_all exact="$centres.count" counter="$i">
+        <do_if value="$zone.{$i}">
+          <set_value name="$mx" exact="$mx + $centres.{$i}.x / 1000.0"/>
+          <set_value name="$my" exact="$my + $centres.{$i}.y / 1000.0"/>
+          <set_value name="$mz" exact="$mz + $centres.{$i}.z / 1000.0"/>
+        </do_if>
+      </do_all>
+      <set_value name="$mx" exact="$mx / $livecount"/>
+      <set_value name="$my" exact="$my / $livecount"/>
+      <set_value name="$mz" exact="$mz / $livecount"/>
+      <set_value name="$G" exact="position.[$mx * 1000.0, $my * 1000.0, $mz * 1000.0]"/>
+
+      <!-- Enclosing radius: furthest planning-shell edge from the centroid -->
+      <set_value name="$envr" exact="0"/>
+      <do_all exact="$centres.count" counter="$i">
+        <set_value name="$dx" exact="$centres.{$i}.x - $G.x"/>
+        <set_value name="$dy" exact="$centres.{$i}.y - $G.y"/>
+        <set_value name="$dz" exact="$centres.{$i}.z - $G.z"/>
+        <set_value name="$e" exact="sqrt($dx * $dx + $dy * $dy + $dz * $dz) + $reqp.{$i}"/>
+        <do_if value="$e gt $envr">
+          <set_value name="$envr" exact="$e"/>
+        </do_if>
+      </do_all>
+
+      <!-- Plane: covariance of live centres, power iteration for the two largest axes, normal =
+           their cross product. Flat if the spread along the normal is below flatratio x second. -->
+      <set_value name="$nx" exact="0.0"/>
+      <set_value name="$ny" exact="1.0"/>
+      <set_value name="$nz" exact="0.0"/>
+      <set_value name="$flat" exact="false"/>
+      <set_value name="$flatness" exact="-1"/>
+      <set_value name="$l1" exact="-1"/>
+      <set_value name="$l2" exact="-1"/>
+      <set_value name="$l3" exact="-1"/>
+      <set_value name="$cl" exact="-1"/>
+      <do_if value="$relocnormal and $livecount ge 3">
+        <set_value name="$cxx" exact="0.0"/>
+        <set_value name="$cxy" exact="0.0"/>
+        <set_value name="$cxz" exact="0.0"/>
+        <set_value name="$cyy" exact="0.0"/>
+        <set_value name="$cyz" exact="0.0"/>
+        <set_value name="$czz" exact="0.0"/>
+        <do_all exact="$centres.count" counter="$i">
+          <do_if value="$zone.{$i}">
+            <set_value name="$ex" exact="$centres.{$i}.x / 1000.0 - $mx"/>
+            <set_value name="$ey" exact="$centres.{$i}.y / 1000.0 - $my"/>
+            <set_value name="$ez" exact="$centres.{$i}.z / 1000.0 - $mz"/>
+            <set_value name="$cxx" exact="$cxx + $ex * $ex"/>
+            <set_value name="$cxy" exact="$cxy + $ex * $ey"/>
+            <set_value name="$cxz" exact="$cxz + $ex * $ez"/>
+            <set_value name="$cyy" exact="$cyy + $ey * $ey"/>
+            <set_value name="$cyz" exact="$cyz + $ey * $ez"/>
+            <set_value name="$czz" exact="$czz + $ez * $ez"/>
+          </do_if>
+        </do_all>
+        <set_value name="$vx" exact="0.8"/>
+        <set_value name="$vy" exact="0.5"/>
+        <set_value name="$vz" exact="0.33"/>
+        <do_all exact="30" counter="$k">
+          <set_value name="$wx" exact="$cxx * $vx + $cxy * $vy + $cxz * $vz"/>
+          <set_value name="$wy" exact="$cxy * $vx + $cyy * $vy + $cyz * $vz"/>
+          <set_value name="$wz" exact="$cxz * $vx + $cyz * $vy + $czz * $vz"/>
+          <set_value name="$wl" exact="sqrt($wx * $wx + $wy * $wy + $wz * $wz)"/>
+          <do_if value="$wl lt 0.000001">
+            <break/>
+          </do_if>
+          <set_value name="$vx" exact="$wx / $wl"/>
+          <set_value name="$vy" exact="$wy / $wl"/>
+          <set_value name="$vz" exact="$wz / $wl"/>
+        </do_all>
+        <set_value name="$l1" exact="$vx * ($cxx * $vx + $cxy * $vy + $cxz * $vz) + $vy * ($cxy * $vx + $cyy * $vy + $cyz * $vz) + $vz * ($cxz * $vx + $cyz * $vy + $czz * $vz)"/>
+        <set_value name="$dxx" exact="$cxx - $l1 * $vx * $vx"/>
+        <set_value name="$dxy" exact="$cxy - $l1 * $vx * $vy"/>
+        <set_value name="$dxz" exact="$cxz - $l1 * $vx * $vz"/>
+        <set_value name="$dyy" exact="$cyy - $l1 * $vy * $vy"/>
+        <set_value name="$dyz" exact="$cyz - $l1 * $vy * $vz"/>
+        <set_value name="$dzz" exact="$czz - $l1 * $vz * $vz"/>
+        <set_value name="$ux" exact="0.33"/>
+        <set_value name="$uy" exact="0.8"/>
+        <set_value name="$uz" exact="0.5"/>
+        <do_all exact="30" counter="$k">
+          <set_value name="$wx" exact="$dxx * $ux + $dxy * $uy + $dxz * $uz"/>
+          <set_value name="$wy" exact="$dxy * $ux + $dyy * $uy + $dyz * $uz"/>
+          <set_value name="$wz" exact="$dxz * $ux + $dyz * $uy + $dzz * $uz"/>
+          <set_value name="$wl" exact="sqrt($wx * $wx + $wy * $wy + $wz * $wz)"/>
+          <do_if value="$wl lt 0.000001">
+            <break/>
+          </do_if>
+          <set_value name="$ux" exact="$wx / $wl"/>
+          <set_value name="$uy" exact="$wy / $wl"/>
+          <set_value name="$uz" exact="$wz / $wl"/>
+        </do_all>
+        <set_value name="$l2" exact="$ux * ($cxx * $ux + $cxy * $uy + $cxz * $uz) + $uy * ($cxy * $ux + $cyy * $uy + $cyz * $uz) + $uz * ($cxz * $ux + $cyz * $uy + $czz * $uz)"/>
+        <set_value name="$cx" exact="$vy * $uz - $vz * $uy"/>
+        <set_value name="$cy" exact="$vz * $ux - $vx * $uz"/>
+        <set_value name="$cz" exact="$vx * $uy - $vy * $ux"/>
+        <set_value name="$cl" exact="sqrt($cx * $cx + $cy * $cy + $cz * $cz)"/>
+        <do_if value="$cl gt 0.001 and $l2 gt 0">
+          <set_value name="$cx" exact="$cx / $cl"/>
+          <set_value name="$cy" exact="$cy / $cl"/>
+          <set_value name="$cz" exact="$cz / $cl"/>
+          <set_value name="$l3" exact="$cx * ($cxx * $cx + $cxy * $cy + $cxz * $cz) + $cy * ($cxy * $cx + $cyy * $cy + $cyz * $cz) + $cz * ($cxz * $cx + $cyz * $cy + $czz * $cz)"/>
+          <set_value name="$flatness" exact="$l3 / $l2"/>
+          <do_if value="$l3 le $flatratio * $l2">
+            <set_value name="$nx" exact="$cx"/>
+            <set_value name="$ny" exact="$cy"/>
+            <set_value name="$nz" exact="$cz"/>
+            <set_value name="$flat" exact="true"/>
+          </do_if>
+        </do_if>
+      </do_if>
+
+      <do_if value="$dbg ge 2">
+        <debug_to_file name="'standoff.log'" directory="'standoff'" output="not @player.entity.$StandoffSettings.$debugfileonly" text="'[%1] [Standoff] %2 plane: normal enabled %3, live and under construction %4 of %5, spreads %6 / %7 / %8, normal length %9'.[player.age, $who, $relocnormal, $livecount, $parts.count, $l1, $l2, $l3, $cl]"/>
+      </do_if>
+      <return value="table[$parts = $parts, $centres = $centres, $radii = $radii, $live = $live, $zone = $zone, $livecount = $livecount, $concount = $concount, $req = $req, $reqp = $reqp, $centroid = $G, $nx = $nx, $ny = $ny, $nz = $nz, $flat = $flat, $flatness = $flatness, $envr = $envr]"/>
+    </actions>
+  </attention>
+</aiscript>

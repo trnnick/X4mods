@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<content id="xenon_crisis_tracker" name="Xenon Crisis Tracker" author="tyran_nick" version="100" date="2026-11-26" save="0" enabled="1">
+  <text language="" description="Adds a Xenon Crisis tab to the map's left bar: invasion progress, past invasions, the likely target of the next invasion, and an option to end the crisis with the next invasion. Requires kuertee's UI Extensions and HUD."/>
+  <dependency id="kuerteeUIExtensionsAndHUD" optional="false" name="kuertee UI Extensions and HUD"/>
+  <dependency id="map_hub" optional="true" name="Map Hub"/>
+</content>

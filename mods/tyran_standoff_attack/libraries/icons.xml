@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Registers the order icons. The map looks up "order_" + lowercase order id, so the names must be
+  exactly order_attackstandoff and order_standoffholdclear.
+  NOTE: the texture path is relative to the game root and contains the extension's folder name;
+  if the folder is renamed, change it here too.
+-->
+<diff>
+  <add sel="/icons">
+    <icon name="order_attackstandoff" texture="extensions\tyran_standoff_attack\assets\icons\order_attackstandoff.dds" height="32" width="32"/>
+    <icon name="order_standoffholdclear" texture="extensions\tyran_standoff_attack\assets\icons\order_standoffholdclear.dds" height="32" width="32"/>
+  </add>
+</diff>
