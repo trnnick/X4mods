@@ -51,7 +51,7 @@ Adds an **Astrid Order** tab to the map's left bar. Order an Astrid-class ship f
 Get paid for what your fleet does. In the base game only kills from the ship you fly yourself earn bounties and reputation. This mod extends that to your other ships, adds **assist credit** when your ships did enough damage but someone else landed the final shot, and pays rewards for distant kills silently with a logbook entry instead of a comm call. Fully configurable through Extension Options (with SirNukes Mod Support APIs). Based on *Better Kill Credit* by Mysterial; do not use both together. Safe to add to or remove from an existing save.
 
 ### Kha'ak Hybrid Main Batteries
-Adds six new capital-ship main batteries combining Kha'ak or Xenon technology with faction guns: two Kha'ak violet-beam hybrids (Terran ATF XL and Boron Ray) and four Xenon hybrids (Argon Behemoth, Paranid Odysseus, Split Rattlesnake, Teladi Phoenix). Vanilla weapons are untouched; these are extra choices for the same slots.
+Adds six new capital-ship main batteries combining Kha'ak or Xenon technology with faction guns: two Kha'ak violet-beam hybrids (Terran ATF XL and Boron Ray) and four Xenon hybrids (Argon Behemoth, Paranid Odysseus, Split Rattlesnake, Teladi Phoenix). Vanilla weapons are untouched; these are extra choices for the same slots. Available after the endgame Kha'ak/Xenon crisis is completed.
 
 ### Map Hub
 Gathers the map tabs of these mods under one left-bar icon with a row of sub-tabs. Without it, each mod keeps its own icon. Supported by Astrid Order, Spymaster, Xenon Crisis Tracker, Soundtrack Selector, Raider Invasions and Vault Locator.
