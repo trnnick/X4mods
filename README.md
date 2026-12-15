@@ -16,7 +16,6 @@ X4mods/
     ├── tyran_paint_trader/
     ├── tyran_raider_invasions/
     ├── tyran_soundtrack_selector/
-    ├── tyran_spawn_unused_ships/
     ├── tyran_spymaster/
     ├── tyran_standoff_attack/
     ├── tyran_vault_locator/
@@ -36,7 +35,6 @@ Every folder under `mods/` is a complete, ready-to-install X4 extension (its `co
 | Paint Trader | `tyran_paint_trader` | X4 7.00+ | SirNukes Mod Support APIs |
 | Raider Invasions | `tyran_raider_invasions` | kuertee UI Extensions and HUD | Map Hub, Cradle of Humanity |
 | Soundtrack Selector | `tyran_soundtrack_selector` | kuertee UI Extensions and HUD | Map Hub, any DLC |
-| Spawn Unused Ships | `tyran_spawn_unused_ships` | Split Vendetta, Timelines DLCs | — |
 | Spymaster | `tyran_spymaster` | kuertee UI Extensions and HUD | Map Hub |
 | Standoff Attack | `tyran_standoff_attack` | X4 9.00+ | SirNukes Mod Support APIs |
 | Vault Locator | `tyran_vault_locator` | kuertee UI Extensions and HUD | Map Hub, Tides of Avarice, Envoy Pack |
@@ -64,9 +62,6 @@ Adds a map tab to launch raider invasions: pick a faction (Xenon, Kha'ak, Scale 
 
 ### Soundtrack Selector
 Choose your music live, like switching radio stations, from a music-note icon on the map: per-sector music without combat tracks, base-game/DLC "stations", combat music, or silence, plus Now Playing with Previous/Next and a one-click return to game defaults. Nothing vanilla is replaced. After a game update that changes music files, run `generate_track_durations.ps1` in the mod folder to refresh track lengths. Can be used to replace combat music or mute it.
-
-### Spawn Unused Ships
-Test mod. Spawns three normally unavailable XL ships, owned by you, 5–10 km from your position: the Split **Python** battleship (an unused macro the game itself treats as non-existent), the Timelines **#dace** carrier variant and the Kha'ak **Obliterator**. Fires once per save, a few seconds after starting or loading a game. Use a throwaway save: the Python was never finished and may be invisible or unstable.
 
 ### Spymaster
 Adds a Spymaster map tab listing your diplomacy agents. Raise an agent's negotiation or espionage skill to the next level, set your influence level, and make all diplomacy gift effects known at once.
