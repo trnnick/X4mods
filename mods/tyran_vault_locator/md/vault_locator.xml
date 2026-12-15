@@ -1,0 +1,200 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Vault Locator
+  Handles the buttons of the map tab (ui/vault_locator_tab.lua), screen 'VaultLocator':
+    refresh   rebuild both vault lists
+    plot      param3 = section * 10000 + index: section 1 = opened, 2 = not opened; index is
+              1-based into that list. Makes the vault known and sets guidance to it with the vanilla
+              'set guidance' signal (md/guidance.xml), the same as the map's Plot Course.
+
+  Data for the tab is kept on the player entity's blackboard:
+    $VaultLocator_OpenedNames    list of strings, same order as Main.$Opened
+    $VaultLocator_UnopenedNames  list of strings, same order as Main.$Unopened
+    $VaultLocator_UnopenedJumps  list of integers, same order: gate jumps from the player's sector
+                                 over gates known to the player; -1 = no known route
+    $VaultLocator_ListVersion    raised on every rebuild, so the tab can reset its selection
+  After each rebuild it raises the Lua event 'VaultLocator.updated' so the tab redraws.
+  The tab sorts the names itself and keeps the index into these lists.
+
+  Vaults:
+    Data vaults: md.PlacedObjects.Place_DataVaults.$VaultsGroup (base game, Timelines, mini DLC).
+      Opened = in $UnlockedVaultsGroup (vanilla adds a vault there when its data leak is repaired).
+      Name of an opened vault: the Timeline entry its leak unlocks. Vanilla only links them by cue
+      (Place_DataVaults_UnlockedN sets $TimelineID for $leakN), so Rebuild maps the sector
+      each vault is placed in to the text id of that entry on page 20299.
+    Erlking vaults (Tides of Avarice): macros landmarks_erlking_vault_01..05, each holding the
+      blueprint crate props_sm_container_xs_erlking_blueprint_0N. Opened = crate looted or destroyed.
+      Name of an opened vault: "<blueprint ware name> Vault" (all five wares start with "Erlking").
+    Not listed: tutorial/story demo vaults ($DemoVaultsGroup) and the story research vault.
+  Not opened vaults are listed only if their sector is known, named "<sector> - <vault name>".
+-->
+<mdscript name="VaultLocator" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="md.xsd">
+  <cues>
+    <cue name="Main" version="1">
+      <actions>
+        <set_value name="$Opened" exact="[]"/>
+        <set_value name="$Unopened" exact="[]"/>
+        <set_value name="player.entity.$VaultLocator_OpenedNames" exact="[]"/>
+        <set_value name="player.entity.$VaultLocator_UnopenedNames" exact="[]"/>
+        <set_value name="player.entity.$VaultLocator_UnopenedJumps" exact="[]"/>
+        <set_value name="player.entity.$VaultLocator_ListVersion" exact="0"/>
+
+      </actions>
+      <cues>
+
+        <!-- ============ Rebuild the lists ============ -->
+
+        <cue name="UI_Refresh" instantiate="true">
+          <conditions>
+            <event_ui_triggered screen="'VaultLocator'" param2="'refresh'"/>
+          </conditions>
+          <actions>
+            <signal_cue cue="Rebuild"/>
+          </actions>
+        </cue>
+
+        <cue name="Rebuild" instantiate="true">
+          <conditions>
+            <event_cue_signalled/>
+          </conditions>
+          <actions>
+            <set_value name="$OpenedList" exact="[]"/>
+            <set_value name="$OpenedNames" exact="[]"/>
+            <set_value name="$UnopenedList" exact="[]"/>
+            <set_value name="$UnopenedNames" exact="[]"/>
+
+            <!-- Sector of each data vault placement -> its Timeline name (text page 20299). Every vault is in
+                 a different sector. From md/placedobjects.xml Place_DataVaults ($leak1..28, $leak23_b) and
+                 ego_dlc_mini_02 ($leak29); text ids from libraries/timeline.xml. Built on every rebuild, so
+                 changes here also reach existing saves. Macro ids are strings: a macro.xxx of a sector
+                 from a DLC that is not installed would make the whole list invalid. -->
+            <set_value name="$TLSectors" exact="['cluster_28_sector001_macro', 'cluster_29_sector002_macro', 'cluster_47_sector001_macro', 'cluster_38_sector001_macro', 'cluster_15_sector002_macro', 'cluster_21_sector002_macro', 'cluster_06_sector001_macro', 'cluster_36_sector001_macro', 'cluster_44_sector001_macro', 'cluster_31_sector001_macro', 'cluster_07_sector001_macro', 'cluster_01_sector001_macro', 'cluster_04_sector002_macro', 'cluster_17_sector001_macro', 'cluster_35_sector001_macro', 'cluster_13_sector001_macro', 'cluster_26_sector002_macro', 'cluster_19_sector001_macro', 'cluster_34_sector001_macro', 'cluster_45_sector001_macro', 'cluster_24_sector001_macro', 'cluster_18_sector001_macro', 'cluster_41_sector001_macro', 'cluster_27_sector001_macro', 'cluster_39_sector001_macro', 'cluster_08_sector001_macro', 'cluster_37_sector001_macro', 'cluster_02_sector001_macro', 'cluster_30_sector001_macro']"/>
+            <set_value name="$TLTexts" exact="[1261, 1171, 1101, 1271, 1111, 1031, 1041, 1051, 1061, 1071, 1081, 1091, 1121, 1001, 1011, 1211, 1221, 1021, 1131, 1231, 1141, 1151, 1161, 1161, 1181, 1191, 1201, 1241, 1251]"/>
+            <find_sector name="$MiniDLC02Sectors" multiple="true" extension="'ego_dlc_mini_02'"/>
+            <do_if value="$MiniDLC02Sectors.count">
+              <append_to_list name="$TLSectors" exact="'cluster_740_sector001_macro'"/>
+              <append_to_list name="$TLTexts" exact="1281"/>
+            </do_if>
+            <remove_value name="$MiniDLC02Sectors"/>
+
+            <!-- Data vaults -->
+            <set_value name="$DataVaults" exact="@md.PlacedObjects.Place_DataVaults.$VaultsGroup"/>
+            <set_value name="$Unlocked" exact="@md.PlacedObjects.Place_DataVaults.$UnlockedVaultsGroup"/>
+            <do_if value="$DataVaults">
+              <do_for_each name="$Vault" in="$DataVaults">
+                <do_if value="$Vault.exists">
+                  <do_if value="$Unlocked and $Unlocked.indexof.{$Vault}">
+                    <set_value name="$TextID" exact="null"/>
+                    <set_value name="$Pos" exact="if $Vault.sector then $TLSectors.indexof.{$Vault.sector.macro.id} else 0"/>
+                    <do_if value="$Pos">
+                      <set_value name="$TextID" exact="$TLTexts.{$Pos}"/>
+                    </do_if>
+                    <do_else>
+                      <debug_text text="'Vault Locator: no Timeline name for vault in ' + $Vault.sector.knownname + ' (' + $Vault.sector.macro.id + ')'" filter="general"/>
+                    </do_else>
+                    <append_to_list name="$OpenedList" exact="$Vault"/>
+                    <do_if value="$TextID">
+                      <append_to_list name="$OpenedNames" exact="readtext.{20299}.{$TextID}"/>
+                    </do_if>
+                    <do_else>
+                      <append_to_list name="$OpenedNames" exact="$Vault.sector.knownname + ' - ' + $Vault.knownname"/>
+                    </do_else>
+                  </do_if>
+                  <do_elseif value="$Vault.sector.isknown">
+                    <append_to_list name="$UnopenedList" exact="$Vault"/>
+                    <append_to_list name="$UnopenedNames" exact="$Vault.sector.knownname + ' - ' + $Vault.knownname"/>
+                  </do_elseif>
+                </do_if>
+              </do_for_each>
+            </do_if>
+
+            <!-- Erlking vaults (Tides of Avarice only: the macros do not exist without it) -->
+            <find_sector name="$PirateSectors" multiple="true" extension="'ego_dlc_pirate'"/>
+            <do_if value="$PirateSectors.count">
+              <set_value name="$ErlkingVaults" exact="[macro.landmarks_erlking_vault_01_macro, macro.landmarks_erlking_vault_02_macro, macro.landmarks_erlking_vault_03_macro, macro.landmarks_erlking_vault_04_macro, macro.landmarks_erlking_vault_05_macro]"/>
+              <set_value name="$ErlkingCrates" exact="[macro.props_sm_container_xs_erlking_blueprint_01_macro, macro.props_sm_container_xs_erlking_blueprint_02_macro, macro.props_sm_container_xs_erlking_blueprint_03_macro, macro.props_sm_container_xs_erlking_blueprint_04_macro, macro.props_sm_container_xs_erlking_blueprint_05_macro]"/>
+              <!-- ego_dlc_pirate libraries/drops.xml erlking_blueprint_01..05 -->
+              <set_value name="$ErlkingWares" exact="[ware.engine_pir_xl_battleship_01_allround_01_mk1, ware.shield_pir_xl_battleship_01_standard_01_mk1, ware.weapon_pir_xl_battleship_01_mk1, ware.turret_pir_l_battleship_01_laser_01_mk1, ware.turret_pir_m_battleship_01_gatling_02_mk1]"/>
+              <do_all exact="$ErlkingVaults.count" counter="$i">
+                <find_object name="$Found" space="player.galaxy" macro="$ErlkingVaults.{$i}" multiple="true"/>
+                <do_for_each name="$Vault" in="$Found">
+                  <find_object_component name="$Crate" object="$Vault" macro="$ErlkingCrates.{$i}" recursive="true"/>
+                  <do_if value="not @$Crate.isoperational">
+                    <append_to_list name="$OpenedList" exact="$Vault"/>
+                    <append_to_list name="$OpenedNames" exact="$ErlkingWares.{$i}.name + ' Vault'"/>
+                  </do_if>
+                  <do_elseif value="$Vault.sector.isknown">
+                    <append_to_list name="$UnopenedList" exact="$Vault"/>
+                    <append_to_list name="$UnopenedNames" exact="$Vault.sector.knownname + ' - ' + $Vault.knownname"/>
+                  </do_elseif>
+                  <remove_value name="$Crate"/>
+                </do_for_each>
+              </do_all>
+              <remove_value name="$Found"/>
+              <remove_value name="$ErlkingVaults"/>
+              <remove_value name="$ErlkingCrates"/>
+              <remove_value name="$ErlkingWares"/>
+            </do_if>
+
+            <set_value name="Main.$Opened" exact="$OpenedList"/>
+            <set_value name="Main.$Unopened" exact="$UnopenedList"/>
+            <set_value name="player.entity.$VaultLocator_OpenedNames" exact="$OpenedNames"/>
+            <!-- Jumps from the player, counting only gates the player knows (reference object: the
+                 ship the player is in, else the player) -->
+            <set_value name="$UnopenedJumps" exact="[]"/>
+            <set_value name="$JumpRef" exact="if player.occupiedship then player.occupiedship else player.entity"/>
+            <do_for_each name="$Vault" in="$UnopenedList">
+              <set_value name="$Jumps" exact="-1"/>
+              <do_if value="player.sector and $Vault.sector">
+                <set_value name="$Jumps" exact="player.sector.gatedistance.{$Vault.sector}.{$JumpRef}"/>
+              </do_if>
+              <append_to_list name="$UnopenedJumps" exact="if $Jumps == null then -1 else $Jumps"/>
+            </do_for_each>
+            <remove_value name="$JumpRef"/>
+            <remove_value name="$Jumps"/>
+
+            <set_value name="player.entity.$VaultLocator_UnopenedNames" exact="$UnopenedNames"/>
+            <set_value name="player.entity.$VaultLocator_UnopenedJumps" exact="$UnopenedJumps"/>
+            <set_value name="player.entity.$VaultLocator_ListVersion" operation="add" exact="1"/>
+            <debug_text text="'Vault Locator: ' + $OpenedList.count + ' opened, ' + $UnopenedList.count + ' not opened in known sectors'" filter="general"/>
+            <raise_lua_event name="'VaultLocator.updated'"/>
+          </actions>
+        </cue>
+
+        <!-- ============ Plot course ============ -->
+
+        <cue name="UI_Plot" instantiate="true">
+          <conditions>
+            <event_ui_triggered screen="'VaultLocator'" param2="'plot'"/>
+          </conditions>
+          <actions>
+            <!-- Lua numbers may not arrive typed as integer: convert instead of checking the type -->
+            <set_value name="$Code" exact="if @event.param3 then (event.param3)i else 0"/>
+            <set_value name="$Section" exact="$Code / 10000"/>
+            <set_value name="$Index" exact="$Code - $Section * 10000"/>
+            <set_value name="$Vault" exact="null"/>
+            <do_if value="$Section == 1 and $Index ge 1 and $Index le Main.$Opened.count">
+              <set_value name="$Vault" exact="Main.$Opened.{$Index}"/>
+            </do_if>
+            <do_elseif value="$Section == 2 and $Index ge 1 and $Index le Main.$Unopened.count">
+              <set_value name="$Vault" exact="Main.$Unopened.{$Index}"/>
+            </do_elseif>
+            <do_if value="@$Vault.exists">
+              <!-- Known vaults still drop off the map when out of sight; make sure it shows -->
+              <do_if value="not $Vault.isknown">
+                <set_known object="$Vault" known="true"/>
+              </do_if>
+              <signal_objects object="player.entity" param="'set guidance'" param2="[$Vault, null]"/>
+              <debug_text text="'Vault Locator: guidance to ' + $Vault.knownname + ' in ' + $Vault.sector.knownname" filter="general"/>
+            </do_if>
+            <do_else>
+              <debug_text text="'Vault Locator: ignored plot request ' + event.param3" filter="general"/>
+              <signal_cue cue="Rebuild"/>
+            </do_else>
+          </actions>
+        </cue>
+
+      </cues>
+    </cue>
+  </cues>
+</mdscript>

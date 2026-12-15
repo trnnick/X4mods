@@ -16,8 +16,10 @@ X4mods/
     ├── tyran_paint_trader/
     ├── tyran_raider_invasions/
     ├── tyran_soundtrack_selector/
+    ├── tyran_spawn_unused_ships/
     ├── tyran_spymaster/
     ├── tyran_standoff_attack/
+    ├── tyran_vault_locator/
     └── tyran_xenon_crisis_tracker/
 ```
 
@@ -34,8 +36,10 @@ Every folder under `mods/` is a complete, ready-to-install X4 extension (its `co
 | Paint Trader | `tyran_paint_trader` | X4 7.00+ | SirNukes Mod Support APIs |
 | Raider Invasions | `tyran_raider_invasions` | kuertee UI Extensions and HUD | Map Hub, Cradle of Humanity |
 | Soundtrack Selector | `tyran_soundtrack_selector` | kuertee UI Extensions and HUD | Map Hub, any DLC |
+| Spawn Unused Ships | `tyran_spawn_unused_ships` | Split Vendetta, Timelines DLCs | — |
 | Spymaster | `tyran_spymaster` | kuertee UI Extensions and HUD | Map Hub |
 | Standoff Attack | `tyran_standoff_attack` | X4 9.00+ | SirNukes Mod Support APIs |
+| Vault Locator | `tyran_vault_locator` | kuertee UI Extensions and HUD | Map Hub, Tides of Avarice, Envoy Pack |
 | Xenon Crisis Tracker | `tyran_xenon_crisis_tracker` | kuertee UI Extensions and HUD | Map Hub |
 
 ## Mod descriptions
@@ -50,7 +54,7 @@ Get paid for what your fleet does. In the base game only kills from the ship you
 Adds six new capital-ship main batteries combining Kha'ak or Xenon technology with faction guns: two Kha'ak violet-beam hybrids (Terran ATF XL and Boron Ray) and four Xenon hybrids (Argon Behemoth, Paranid Odysseus, Split Rattlesnake, Teladi Phoenix). Vanilla weapons are untouched; these are extra choices for the same slots.
 
 ### Map Hub
-Gathers the map tabs of these mods under one left-bar icon with a row of sub-tabs. Without it, each mod keeps its own icon. Supported by Astrid Order, Spymaster, Xenon Crisis Tracker, Soundtrack Selector and Raider Invasions.
+Gathers the map tabs of these mods under one left-bar icon with a row of sub-tabs. Without it, each mod keeps its own icon. Supported by Astrid Order, Spymaster, Xenon Crisis Tracker, Soundtrack Selector, Raider Invasions and Vault Locator.
 
 ### Paint Trader
 Adds a paint trader next to the ship trader at shipyards, wharfs and equipment docks, selling every paint job sorted by faction, source and quality. Optional price scale in Extension Options (needs SirNukes Mod Support APIs).
@@ -61,11 +65,17 @@ Adds a map tab to launch raider invasions: pick a faction (Xenon, Kha'ak, Scale 
 ### Soundtrack Selector
 Choose your music live, like switching radio stations, from a music-note icon on the map: per-sector music without combat tracks, base-game/DLC "stations", combat music, or silence, plus Now Playing with Previous/Next and a one-click return to game defaults. Nothing vanilla is replaced. After a game update that changes music files, run `generate_track_durations.ps1` in the mod folder to refresh track lengths. Can be used to replace combat music or mute it.
 
+### Spawn Unused Ships
+Test mod. Spawns three normally unavailable XL ships, owned by you, 5–10 km from your position: the Split **Python** battleship (an unused macro the game itself treats as non-existent), the Timelines **#dace** carrier variant and the Kha'ak **Obliterator**. Fires once per save, a few seconds after starting or loading a game. Use a throwaway save: the Python was never finished and may be invisible or unstable.
+
 ### Spymaster
 Adds a Spymaster map tab listing your diplomacy agents. Raise an agent's negotiation or espionage skill to the next level, set your influence level, and make all diplomacy gift effects known at once.
 
 ### Standoff Attack
 Adds an **Attack at Standoff** order (right-click a station with capital ships selected, or from the order queue). Capital ships attack a station from outside a standoff zone sized from their own weapon range, never entering it: they take positions on a circle around the station, follow zone-avoiding paths, face their target and hold still while firing, then advance or relocate as modules are destroyed. Fleets follow, and non-combat subordinates hold clear. Extensive options under Extension Options > Standoff Attack (needs SirNukes Mod Support APIs for the right-click entry and options).
+
+### Vault Locator
+Adds a **Vault Locator** map tab listing the data vaults. Vaults you have not opened yet are listed for every sector you have discovered, as "<sector> - Data Vault", sorted by name or by jumps from you over known gates (with an optional jump count). Opened vaults are listed by name: the Timeline entry a data vault unlocked, or the blueprint of an Erlking vault (Tides of Avarice). Select a vault and press **Plot course** to set guidance to it; the vault is also made known so it stays on the map. Vaults in unknown sectors are not listed. 
 
 ### Xenon Crisis Tracker
 Adds a Xenon Crisis map tab showing invasion progress, past invasions and the likely target of the next invasion with probabilities. Buttons let you start the next invasion now or end the crisis with the next invasion.

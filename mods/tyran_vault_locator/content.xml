@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<content id="vault_locator" name="Vault Locator" author="tyran_nick" version="100" date="2026-12-14" save="0" enabled="1">
+  <text language="" description="Adds a Vault Locator tab to the map's left bar: lists the vaults you have opened by name, and the vaults not opened yet in sectors you have discovered. Select one and plot a course to it. Uses the Map Hub tab when Map Hub is installed. Requires kuertee's UI Extensions and HUD."/>
+  <dependency id="kuerteeUIExtensionsAndHUD" optional="false" name="kuertee UI Extensions and HUD"/>
+  <dependency id="map_hub" optional="true" name="Map Hub"/>
+  <dependency id="ego_dlc_pirate" optional="true" name="Tides of Avarice"/>
+  <dependency id="ego_dlc_mini_02" optional="true"/>
+</content>
